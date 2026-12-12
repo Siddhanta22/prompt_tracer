@@ -128,8 +128,29 @@
 
   const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
-  // "2 secrets and 1 possible password".
+  // A kind of value in a sentence: "an OpenAI key", "2 card numbers",
+  // "a possible password". Generic names start lower case; brands keep theirs.
+  const GENERIC = /^(Card|Password|Private|Login|Bank|API)\b/;
+  const AN = /^([aeiou]|npm |xAI |AWS |API |SSN)/i;
+  function kindPhrase(label, tier, n) {
+    let base = name(label);
+    if (GENERIC.test(base) && !base.startsWith('API')) base = base[0].toLowerCase() + base.slice(1);
+    if (tier === 'unsure') base = `possible ${base}`;
+    if (n !== 1) return `${n} ${base.replace(/^(.*?)( \(.*\))?$/, (m, word, paren = '') => `${word}s${paren}`)}`;
+    return `${AN.test(base) ? 'an' : 'a'} ${base}`;
+  }
+
+  // "an OpenAI key and a card number" for one or two kinds of value; past
+  // that, "3 secrets" or "2 secrets and 1 possible password", since the list
+  // under the title names each one.
   function amounts(rowList) {
+    const kinds = new Map(); // tier + label -> { label, tier, n }, sure kinds first
+    for (const r of [...rowList].sort((a, b) => (a.tier === 'sure' ? 0 : 1) - (b.tier === 'sure' ? 0 : 1))) {
+      const k = `${r.tier}\u0000${r.label}`;
+      if (!kinds.has(k)) kinds.set(k, { label: r.label, tier: r.tier, n: 0 });
+      kinds.get(k).n += r.count;
+    }
+    if (kinds.size <= 2) return [...kinds.values()].map((k) => kindPhrase(k.label, k.tier, k.n)).join(' and ');
     const count = (tier) => rowList.filter((r) => r.tier === tier).reduce((n, r) => n + r.count, 0);
     const sure = count('sure');
     const unsure = count('unsure');
@@ -159,7 +180,7 @@
       : `Hold on: ${fileNames.length} files have ${what}`;
   }
 
-  const describe = { name, preview, lineOf, rows, sendSummary, attachTitle };
+  const describe = { name, preview, lineOf, rows, kindPhrase, sendSummary, attachTitle };
   PT.describe = describe;
   if (typeof module === 'object' && module.exports) module.exports = describe;
 })(globalThis);

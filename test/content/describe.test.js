@@ -75,17 +75,35 @@ test('send title, main button and Send anyway follow what is redacted', () => {
   assert.deepEqual(at(...rows.map((r) => r.id)), { title: 'All 3 redacted', primary: 'Send', anyway: false });
 });
 
-test('send titles count values, in words that fit', () => {
-  assert.equal(describe.sendSummary(rowsFor(`key ${KEY}`), new Set()).title, 'Hold on: this has 1 secret');
+test('send titles name the kinds when there are one or two, and count past that', () => {
+  const title = (text) => describe.sendSummary(rowsFor(text), new Set()).title;
+  const KEY2 = Object.fromEntries(providerSamples(rng(8))).OPENAI_KEY;
+  assert.equal(title(`card ${CARD}`), 'Hold on: this has a card number');
+  assert.equal(title(`key ${KEY}`), 'Hold on: this has an OpenAI key');
+  assert.equal(title(`a ${KEY}\nb ${KEY2}`), 'Hold on: this has 2 OpenAI keys');
+  assert.equal(title(`key ${KEY}\ncard ${CARD}`), 'Hold on: this has an OpenAI key and a card number');
+  assert.equal(title(`ssn 536-90-4271 card ${CARD}`), 'Hold on: this has a Social Security number and a card number');
+  assert.equal(title(`key ${KEY}\nDB_PASSWORD="Summer2024!x"`), 'Hold on: this has an OpenAI key and a possible password');
+  assert.equal(title(`key ${KEY}\ncard ${CARD}\nssn 536-90-4271`), 'Hold on: this has 3 secrets');
   const one = rowsFor(`key ${KEY}`);
   assert.equal(describe.sendSummary(one, new Set([one[0].id])).title, 'Redacted', 'not "All 1 redacted"');
-  assert.equal(describe.sendSummary(rowsFor(`ssn 536-90-4271 card ${CARD}`), new Set()).title, 'Hold on: this has 2 secrets');
+});
+
+test('kind names take the right article and plural', () => {
+  assert.equal(describe.kindPhrase('AWS_ACCESS_KEY', 'sure', 1), 'an AWS access key');
+  assert.equal(describe.kindPhrase('NPM_TOKEN', 'sure', 1), 'an npm token');
+  assert.equal(describe.kindPhrase('XAI_KEY', 'sure', 1), 'an xAI key');
+  assert.equal(describe.kindPhrase('GITHUB_TOKEN', 'sure', 1), 'a GitHub token');
+  assert.equal(describe.kindPhrase('JWT', 'sure', 2), '2 login tokens (JWT)');
+  assert.equal(describe.kindPhrase('IBAN', 'sure', 1), 'a bank account (IBAN)');
+  assert.equal(describe.kindPhrase('API_KEY', 'unsure', 1), 'a possible API key');
+  assert.equal(describe.kindPhrase('PASSWORD', 'unsure', 3), '3 possible passwords');
 });
 
 test('file titles name the file or count the files', () => {
   const findings = scan(`K=${KEY}\nC=${CARD}`);
   const tags = assignTags(findings);
   const one = describe.rows(findings.map((f) => ({ finding: f, file: '.env', line: 1 })), tags);
-  assert.equal(describe.attachTitle(one, ['.env']), 'Hold on: .env has 2 secrets');
-  assert.equal(describe.attachTitle(one.slice(0, 1), ['a.env', 'b.env']), 'Hold on: 2 files have 1 secret');
+  assert.equal(describe.attachTitle(one, ['.env']), 'Hold on: .env has an OpenAI key and a card number');
+  assert.equal(describe.attachTitle(one.slice(0, 1), ['a.env', 'b.env']), 'Hold on: 2 files have an OpenAI key');
 });

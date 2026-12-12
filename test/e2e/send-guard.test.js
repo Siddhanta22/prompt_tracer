@@ -244,7 +244,7 @@ test('Redact all & send also redacts a possible password the panel lists', async
     const page = await open(context, 'https://chatgpt.com/', editor);
     await typeAndEnter(page, `key ${KEY} and ${PASSWORD_LINE}`);
     await panel(page).getByRole('dialog').waitFor();
-    assert.equal(await heading(page), 'Hold on: this has 1 secret and 1 possible password', editor);
+    assert.equal(await heading(page), 'Hold on: this has an OpenAI key and a possible password', editor);
     await page.keyboard.press('Enter');
     await page.waitForFunction(() => window.__sent.length === 1, null, { timeout: 3000 });
     assert.deepEqual(await sent(page), ['key [OPENAI_KEY_1] and DB_PASSWORD="[PASSWORD_1]"'], editor);
@@ -267,7 +267,7 @@ test('a row\'s Redact changes the message at once and the panel stays; Undo puts
     await page.waitForFunction((k) => (document.getElementById('composer').value ?? document.getElementById('composer').innerText).includes(k), KEY);
     assert.equal(await box(page), `key ${KEY} card 4539 7877 8932 8790`, editor);
     await page.waitForTimeout(400);
-    assert.equal(await heading(page), 'Hold on: this has 2 secrets', editor);
+    assert.equal(await heading(page), 'Hold on: this has an OpenAI key and a card number', editor);
     await page.close();
   }
 });
