@@ -156,22 +156,22 @@ test('the popup shows the total and one line by kind, with no reset', async () =
 
 test('with nothing stopped yet, the popup says so', async () => {
   const page = await openPopup();
-  await page.waitForFunction(() => document.getElementById('total').textContent === 'Nothing caught yet');
-  assert.match(await page.locator('#by-kind').textContent(), /never the value/);
+  await page.waitForFunction(() => document.getElementById('total').textContent === 'All clear so far');
+  assert.match(await page.locator('#by-kind').textContent(), /never what it was/);
   await page.close();
 });
 
 test('the popup says whether the tab behind it is checked', async () => {
   const chat = await open(context, 'https://claude.ai/');
   let page = await popupOver(chat);
-  await page.waitForFunction(() => /Checking this chat/.test(document.getElementById('status').textContent));
+  await page.waitForFunction(() => /On for /.test(document.getElementById('status').textContent));
   assert.match(await page.locator('#status').textContent(), /claude\.ai/);
   await page.close();
 
   const other = await context.newPage();
   await other.goto(`chrome-extension://${await extensionId(context)}/popup.html?not-a-chat`);
   page = await popupOver(other);
-  await page.waitForFunction(() => /Not checking this tab/.test(document.getElementById('status').textContent));
+  await page.waitForFunction(() => /Off on this site/.test(document.getElementById('status').textContent));
   await page.close();
   await other.close();
   await chat.close();
@@ -179,7 +179,7 @@ test('the popup says whether the tab behind it is checked', async () => {
 
 test('the popup updates while open when a save is counted', async () => {
   const page = await openPopup();
-  await page.waitForFunction(() => document.getElementById('total').textContent === 'Nothing caught yet');
+  await page.waitForFunction(() => document.getElementById('total').textContent === 'All clear so far');
   const chat = await open(context, 'https://chatgpt.com/', 'textarea');
   await typeAndEnter(chat, `card ${CARD}`);
   await panel(chat).getByRole('button', { name: /Redact all & send/ }).click();

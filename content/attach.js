@@ -83,7 +83,7 @@
         PT.memory.remember([...keys.keys()]);
         PT.panel.toast({
           anchor: PT.editor.find(),
-          text: `Attached as written. Won't ask about ${keys.size === 1 ? 'it' : `these ${keys.size}`} again in this tab.`,
+          text: `Attached as written. This tab won't ask about ${keys.size === 1 ? 'it' : `these ${keys.size}`} again.`,
           action: { label: 'Ask again', run: () => PT.memory.forget([...keys.keys()]) },
         });
       }

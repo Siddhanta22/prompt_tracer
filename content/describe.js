@@ -146,7 +146,7 @@
     const redacted = rowList.filter((r) => done.has(r.id)).reduce((n, r) => n + r.count, 0);
     const left = total - redacted;
     let title;
-    if (!redacted) title = `Not sent: ${amounts(rowList)}`;
+    if (!redacted) title = `Hold on: this has ${amounts(rowList)}`;
     else if (left) title = `${redacted} of ${total} redacted`;
     else title = total === 1 ? 'Redacted' : `All ${total} redacted`;
     return { title, primary: left ? 'Redact all & send' : 'Send', anyway: left > 0 };
@@ -155,8 +155,8 @@
   function attachTitle(rowList, fileNames) {
     const what = amounts(rowList);
     return fileNames.length === 1
-      ? `Not attached: ${fileNames[0]} has ${what}`
-      : `Not attached: ${fileNames.length} files have ${what}`;
+      ? `Hold on: ${fileNames[0]} has ${what}`
+      : `Hold on: ${fileNames.length} files have ${what}`;
   }
 
   const describe = { name, preview, lineOf, rows, sendSummary, attachTitle };
