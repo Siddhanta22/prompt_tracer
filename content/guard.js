@@ -1,0 +1,182 @@
+/**
+ * Catches a send before the site sees it. If the message box holds a sure
+ * finding, the send is stopped and the stop panel opens; otherwise the
+ * site's send goes ahead untouched. Listens in the capture phase on window,
+ * so it runs before the site's own handlers (which clear the box as they
+ * send). Nothing is stored or sent anywhere.
+ */
+(function (root) {
+  const PT = root.PromptTracer || (root.PromptTracer = {});
+  if (PT.guardInstalled) return;
+  PT.guardInstalled = true;
+
+  // Text the user chose to "Send anyway". In memory only, and only for that
+  // exact text: any edit means it is checked again. One send can reach us as
+  // several events (a submit button's click, then the form's submit), so the
+  // approval lasts a moment after its first use instead of ending at once.
+  let approved = null; // { text, until }
+
+  function check(composer) {
+    const model = PT.editor.read(composer);
+    const findings = PT.scan(model.text);
+    return { model, findings, sure: findings.filter((f) => f.tier === 'sure') };
+  }
+
+  // A trigger is how the user tried to send, so it can be repeated: an Enter
+  // key in the box, a send button, or a form submit.
+  function shouldStop(composer, trigger) {
+    const { model, sure } = check(composer);
+    if (!sure.length) return false;
+    if (approved && model.text === approved.text && (approved.until === null || Date.now() < approved.until)) {
+      if (approved.until === null) approved.until = Date.now() + 1000;
+      return false;
+    }
+    approved = null;
+    stop(composer, trigger, model.text, sure);
+    return true;
+  }
+
+  // tags: from an earlier, partly applied redaction, so new values keep
+  // counting up instead of reusing a tag already in the text.
+  function stop(composer, trigger, text, sure, error, tags = new Map()) {
+    extendTags(tags, sure);
+    PT.panel.show({
+      composer,
+      text,
+      findings: sure,
+      tags,
+      error,
+      onRedact: () => redactAndSend(composer, trigger, tags),
+      onEdit: () => {
+        PT.panel.hide();
+        const { model, sure: now } = check(composer);
+        if (now.length) PT.editor.select(composer, model, now[0].start, now[0].end);
+        else composer.focus();
+      },
+      onSendAnyway: () => {
+        PT.panel.hide();
+        approved = { text: PT.editor.read(composer).text, until: null };
+        resend(composer, trigger);
+      },
+    });
+  }
+
+  async function redactAndSend(composer, trigger, tags) {
+    PT.panel.hide();
+    // Replace the last sure finding, re-read, repeat: the editor may re-render
+    // after each change, so offsets are never reused across edits.
+    for (let i = 0; i < 100; i++) {
+      const { model, sure } = check(composer);
+      if (!sure.length) break;
+      const f = sure[sure.length - 1];
+      extendTags(tags, [f]);
+      const tag = tags.get(PT.redaction.keyOf(f));
+      if (!PT.editor.replace(composer, f.start, f.end, tag)) break;
+      if (PT.editor.read(composer).text === model.text) break; // the editor refused the change
+    }
+    await frames(2); // let the site's editor and state catch up
+    const after = check(composer);
+    if (after.sure.length) {
+      stop(composer, trigger, after.model.text, after.sure, "Couldn't redact automatically in this box. Edit the message, or send it anyway.", tags);
+      return;
+    }
+    resend(composer, trigger);
+  }
+
+  // Adds a tag for each new value, numbered after the ones already given.
+  function extendTags(tags, findings) {
+    for (const f of findings.slice().sort((a, b) => a.start - b.start)) {
+      const key = PT.redaction.keyOf(f);
+      if (tags.has(key)) continue;
+      const used = [...tags.values()].filter((t) => t.startsWith(`[${f.label}_`)).length;
+      tags.set(key, `[${f.label}_${used + 1}]`);
+    }
+  }
+
+  async function resend(composer, trigger) {
+    await frames(2);
+    if (trigger.type === 'click' && trigger.button.isConnected) {
+      trigger.button.click();
+    } else if (trigger.type === 'submit' && trigger.form.isConnected) {
+      trigger.form.requestSubmit();
+    } else {
+      composer.focus();
+      composer.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true, cancelable: true }));
+    }
+  }
+
+  const frames = (n) => new Promise((resolve) => {
+    const step = () => (--n <= 0 ? resolve() : requestAnimationFrame(step));
+    requestAnimationFrame(step);
+  });
+
+  function block(e) {
+    e.preventDefault();
+    e.stopImmediatePropagation();
+  }
+
+  function composerFor(target) {
+    const composer = PT.editor.find();
+    if (!composer) return null;
+    return composer === target || composer.contains(target) ? composer : null;
+  }
+
+  // Enter sends on every supported site; Shift+Enter and Alt+Enter add a
+  // line. Enter that confirms an IME composition (Japanese, Chinese, Korean
+  // input) is not a send.
+  window.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' || e.shiftKey || e.altKey || e.isComposing || e.keyCode === 229) return;
+    if (PT.panel.isOpen() && e.composedPath().some((n) => n.tagName === 'PROMPT-TRACER-PANEL')) return;
+    const composer = composerFor(e.target);
+    if (composer && shouldStop(composer, { type: 'enter' })) block(e);
+  }, true);
+
+  const SEND_LABEL = /\bsend\b|send-button|\bsubmit\b/i;
+
+  // A send button sits next to its message box: in the same form, or within
+  // a few levels of it. Buttons elsewhere ("Send feedback") are not sends.
+  function isNear(button, composer) {
+    if (button.form && button.form.contains(composer)) return true;
+    let node = composer.parentElement;
+    for (let i = 0; node && node !== document.body && i < 6; i++, node = node.parentElement) {
+      if (node.contains(button)) return true;
+    }
+    return false;
+  }
+
+  function sendButton(target, composer) {
+    const button = target.closest && target.closest('button, [role="button"], input[type="submit"]');
+    if (!button || button.closest(PT.editor.OWN_UI) || !isNear(button, composer)) return null;
+    const label = [button.getAttribute('aria-label'), button.getAttribute('data-testid'), button.getAttribute('title'), button.id, button.textContent].join(' ');
+    return SEND_LABEL.test(label) || button.type === 'submit' ? button : null;
+  }
+
+  window.addEventListener('click', (e) => {
+    const composer = PT.editor.find();
+    const button = composer && sendButton(e.target, composer);
+    if (button && shouldStop(composer, { type: 'click', button })) block(e);
+  }, true);
+
+  window.addEventListener('submit', (e) => {
+    const composer = PT.editor.find();
+    if (!composer || !e.target.contains(composer)) return;
+    if (shouldStop(composer, { type: 'submit', form: e.target })) block(e);
+  }, true);
+
+  // Typing in the box is editing: the panel no longer applies, and a
+  // "Send anyway" approval is for the old text, so it ends.
+  window.addEventListener('input', (e) => {
+    if (!e.isTrusted) return;
+    const composer = PT.editor.find();
+    if (!composer || !(composer === e.target || composer.contains(e.target))) return;
+    approved = null;
+    PT.panel.hide();
+  }, true);
+
+  // Marks that the extension is attached, and holds the underline styles.
+  const style = document.createElement('style');
+  style.setAttribute('data-prompt-tracer', '');
+  style.textContent = '';
+  (document.head || document.documentElement).append(style);
+  PT.styleElement = style;
+})(globalThis);

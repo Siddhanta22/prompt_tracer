@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mock chat</title>
+<style>
+  body { font: 15px/1.5 system-ui, sans-serif; margin: 0; padding: 24px; }
+  #log { min-height: 200px; }
+  form { display: flex; gap: 8px; align-items: flex-end; }
+  #composer { flex: 1; min-height: 60px; border: 1px solid #ccc; border-radius: 12px; padding: 12px; font: inherit; white-space: pre-wrap; }
+  /* Hostile page styles our panel must survive */
+  button { all: unset; } * { box-sizing: content-box !important; }
+</style>
+</head>
+<body>
+<div id="log"></div>
+<form id="form">
+  <!-- editor element inserted by script: textarea or contenteditable -->
+  <button id="send" type="submit" aria-label="Send prompt" data-testid="send-button">Send</button>
+</form>
+<script>
+  // Behaves like a framework-driven chat app: it keeps its own copy of the
+  // message, updated only from input events, and sends THAT copy. If an
+  // extension changed the editor without the editor seeing it, this app
+  // would send stale text.
+  const params = new URLSearchParams(location.search);
+  const kind = params.get('editor') || document.documentElement.dataset.editor || 'textarea';
+  const form = document.getElementById('form');
+  const editor = document.createElement(kind === 'textarea' ? 'textarea' : 'div');
+  editor.id = 'composer';
+  if (kind !== 'textarea') { editor.contentEditable = 'true'; editor.setAttribute('role', 'textbox'); }
+  form.prepend(editor);
+  window.__sent = [];
+  let state = '';
+  const read = () => (kind === 'textarea' ? editor.value : editor.innerText);
+  editor.addEventListener('input', () => { state = read(); });
+  function send() {
+    const text = state.trim();
+    if (!text) return;
+    window.__sent.push(text);
+    const p = document.createElement('p'); p.textContent = text; document.getElementById('log').append(p);
+    if (kind === 'textarea') editor.value = ''; else editor.innerHTML = '';
+    state = '';
+  }
+  editor.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); }
+  });
+  form.addEventListener('submit', (e) => { e.preventDefault(); send(); });
+</script>
+</body>
+</html>
