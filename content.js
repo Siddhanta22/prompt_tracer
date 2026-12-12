@@ -555,7 +555,10 @@ class PromptTracer {
       platform: this.platform,
       timestamp: new Date(now).toISOString(),
       metrics: buildStoredMetrics(analysis),
-      usedSuggestion: !!this.lastInsertedSuggestion && this.lastInsertedSuggestion.trim() === text
+      // Compare whitespace-insensitively: contenteditables read blank lines
+      // back with extra newlines.
+      usedSuggestion: !!this.lastInsertedSuggestion
+        && this.lastInsertedSuggestion.replace(/\s+/g, ' ').trim() === text.replace(/\s+/g, ' ')
     });
   }
 
@@ -794,6 +797,51 @@ class PromptTracer {
     // innerText (not textContent) keeps the line breaks between the <p>
     // blocks rich-text editors render, so multi-line prompts stay intact.
     return (el.tagName === 'TEXTAREA' ? el.value : el.innerText) || '';
+  }
+
+  // Replace the composer's content the way a user edit would. Assigning
+  // textContent/value directly bypassed the editor: rich-text editors
+  // (ProseMirror/Lexical) never saw the change, line breaks were lost, and
+  // Cmd/Ctrl+Z could not bring the original prompt back. insertText goes
+  // through the browser's editing pipeline (beforeinput/input events) and
+  // onto the native undo stack.
+  insertIntoComposer(text) {
+    const el = this.findComposer();
+    if (!el) return false;
+
+    el.focus();
+    if (el.tagName === 'TEXTAREA') {
+      el.select();
+    } else {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      const selection = window.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+    }
+
+    let inserted = false;
+    try {
+      inserted = document.execCommand('insertText', false, text);
+    } catch (error) {
+      inserted = false;
+    }
+
+    if (!inserted) {
+      if (el.tagName === 'TEXTAREA') {
+        // React tracks textarea values through the native setter.
+        Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(el, text);
+      } else {
+        el.textContent = text;
+      }
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+
+    // Don't re-analyze the text we just inserted as if the user typed it.
+    this.lastInsertedSuggestion = text;
+    this.lastMonitoredValue = this.getComposerText(el).trim();
+    clearTimeout(this.debounceTimer);
+    return true;
   }
 
   findAndCapturePrompt() {
@@ -1268,17 +1316,7 @@ class PromptTracer {
       useButton.addEventListener('click', () => {
         const text = panel.querySelector('#optimized-text').textContent;
         
-        const element = this.findComposer();
-        let filled = false;
-        if (element && element.isContentEditable) {
-          element.textContent = text;
-          element.dispatchEvent(new Event('input', { bubbles: true }));
-          filled = true;
-        } else if (element && element.tagName === 'TEXTAREA') {
-          element.value = text;
-          element.dispatchEvent(new Event('input', { bubbles: true }));
-          filled = true;
-        }
+        const filled = this.insertIntoComposer(text);
 
         if (filled) {
           useButton.textContent = '✓ Prompt inserted!';
