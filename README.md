@@ -30,6 +30,16 @@ Updating from 1.x deletes everything 1.x stored, including prompt history and an
 
 To build a Chrome Web Store upload ZIP: `scripts/package-store.sh`.
 
+## Tests
+
+Tests use Node's built-in test runner (Node 22 or later) and need no install:
+
+```bash
+npm test
+```
+
+They also run on every pull request.
+
 ## Rebuild notes
 
 The 1.x page script was removed in 2.0.0, but these fixes to it are worth reusing when the leak check needs the same plumbing. Find them in the history by subject:
