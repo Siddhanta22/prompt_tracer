@@ -11,8 +11,9 @@
 (function (root) {
   const PT = root.PromptTracer || (root.PromptTracer = {});
 
-  const RED = '#d13c3c';
-  const AMBER = '#c17a10';
+  // The light-theme reds and ambers read on light and dark sites alike.
+  const RED = PT.colors.light.red;
+  const AMBER = PT.colors.light.amber;
   const HIGHLIGHT_CSS = `
 ::highlight(prompt-tracer-sure) { text-decoration: underline wavy ${RED}; text-decoration-thickness: 1.5px; text-underline-offset: 3px; }
 ::highlight(prompt-tracer-unsure) { text-decoration: underline dotted ${AMBER}; text-decoration-thickness: 2px; text-underline-offset: 3px; }`;
@@ -35,10 +36,12 @@
     installStyles();
     const model = composer ? PT.editor.read(composer) : { text: '' };
     lastText = model.text;
-    const findings = model.text ? PT.scan(model.text).filter((f) => f.tier === 'sure' || showUnsure) : [];
+    const findings = model.text ? PT.memory.filter(PT.scan(model.text)).filter((f) => f.tier === 'sure' || showUnsure) : [];
     const sure = findings.filter((f) => f.tier === 'sure');
     const unsure = findings.filter((f) => f.tier === 'unsure');
 
+    hideTip();
+    unsureTargets = [];
     if (composer && composer.tagName === 'TEXTAREA') {
       clearHighlights();
       if (findings.length) drawOverlay(composer, model.text, findings);
@@ -48,8 +51,73 @@
       if (!CSS.highlights) return;
       setHighlight('prompt-tracer-sure', sure, model);
       setHighlight('prompt-tracer-unsure', unsure, model);
+      unsureTargets = unsure.map((f) => [model.rangeFor(f.start, f.end), f]).filter(([r]) => r);
     }
   }
+
+  // Pointing at an amber underline explains it. Highlights and the overlay
+  // take no pointer events, so the pointer is matched against their boxes.
+  let unsureTargets = []; // [Range or <mark>, finding]
+  let tip = null;
+  let tipFor = null;
+  let pending = false;
+  let lastPoint = null;
+
+  function hit(x, y) {
+    // Only over the visible part of the message box: an underline scrolled
+    // out of view still has a box, over other parts of the page.
+    const box = PT.editor.find()?.getBoundingClientRect();
+    if (!box || x < box.left || x > box.right || y < box.top || y > box.bottom) return null;
+    for (const [target, f] of unsureTargets) {
+      for (const r of target.getClientRects()) {
+        if (x >= r.left - 2 && x <= r.right + 2 && y >= r.top - 2 && y <= r.bottom + 6) return [f, r];
+      }
+    }
+    return null;
+  }
+
+  function showTip(f, rect) {
+    if (tipFor === PT.redaction.keyOf(f) && tip) return;
+    hideTip();
+    tipFor = PT.redaction.keyOf(f);
+    tip = document.createElement('prompt-tracer-tip');
+    tip.style.cssText = 'all: initial; position: fixed; z-index: 2147483647; pointer-events: none;';
+    const shadow = tip.attachShadow({ mode: 'open' });
+    const theme = PT.colors.siteTheme(PT.editor.find());
+    const c = theme === 'dark' ? PT.colors.light : PT.colors.dark; // the opposite of the site, to stand out
+    const box = document.createElement('div');
+    box.setAttribute('role', 'tooltip');
+    box.style.cssText = `box-sizing: border-box; max-width: 300px; padding: 8px 12px; border-radius: 8px; background: ${c.bg}; color: ${c.text};
+      font: 13px/1.45 Inter, system-ui, -apple-system, "Segoe UI", sans-serif; box-shadow: 0 6px 20px rgba(0,0,0,.2);`;
+    const title = document.createElement('strong');
+    title.style.cssText = 'display: block; font-weight: 600;';
+    title.textContent = `Possible ${PT.describe.name(f.label).toLowerCase()}`;
+    box.append(title, document.createTextNode("It won't stop your send. Check it before you press Enter."));
+    shadow.append(box);
+    document.documentElement.append(tip);
+    const top = rect.top - box.offsetHeight - 8;
+    tip.style.left = `${Math.max(8, Math.min(rect.left, window.innerWidth - box.offsetWidth - 8))}px`;
+    tip.style.top = `${top >= 8 ? top : rect.bottom + 8}px`;
+  }
+
+  function hideTip() {
+    tip?.remove();
+    tip = null;
+    tipFor = null;
+  }
+
+  window.addEventListener('mousemove', (e) => {
+    lastPoint = [e.clientX, e.clientY];
+    if (pending || (!unsureTargets.length && !tip)) return;
+    pending = true;
+    requestAnimationFrame(() => {
+      pending = false;
+      const found = lastPoint && hit(...lastPoint);
+      if (found) showTip(...found);
+      else hideTip();
+    });
+  }, { passive: true, capture: true });
+  window.addEventListener('scroll', hideTip, true);
 
   function setHighlight(name, findings, model) {
     const ranges = findings.map((f) => model.rangeFor(f.start, f.end)).filter(Boolean);
@@ -100,6 +168,7 @@ mark.unsure { text-decoration: underline dotted ${AMBER}; text-decoration-thickn
       mark.className = f.tier;
       mark.textContent = text.slice(f.start, f.end);
       mirror.append(mark);
+      if (f.tier === 'unsure') unsureTargets.push([mark, f]);
       at = f.end;
     }
     // A trailing newline needs a character after it to take up a line.
@@ -152,6 +221,10 @@ mark.unsure { text-decoration: underline dotted ${AMBER}; text-decoration-thickn
     showUnsure = value !== false;
     update(PT.editor.find());
   };
+  // A value let through for this tab loses its underline; "Ask again"
+  // brings it back.
+  PT.memory.onChange(() => update(PT.editor.find()));
+
   try {
     chrome.storage.local.get('underlineUnsure').then(({ underlineUnsure }) => applySetting(underlineUnsure), () => {});
     chrome.storage.onChanged.addListener((changes, area) => {

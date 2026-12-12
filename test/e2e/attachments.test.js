@@ -38,7 +38,7 @@ test('a file with a key is held on every site; the site receives nothing until y
     const page = await open(context, site);
     await pick(page, [asFile('.env', SECRET_ENV)]);
     await assert.doesNotReject(panel(page).getByRole('dialog').waitFor({ timeout: 2000 }), site);
-    assert.match(await panel(page).getByRole('heading').textContent(), /File held: 1 thing in \.env/, site);
+    assert.match(await panel(page).getByRole('heading').textContent(), /^Not attached: \.env has 1 secret$/, site);
     assert.deepEqual(await received(page), [], site);
     assert.equal(await page.locator('#file').evaluate((i) => i.files.length), 0, `${site}: the input no longer holds the file`);
     await page.close();
@@ -86,15 +86,32 @@ test('Remove file, or Esc, attaches only the clean files', async () => {
   }
 });
 
-test('Attach anyway sends the original file, this once', async () => {
-  const page = await open(context, 'https://grok.com/');
+test('Attach anyway sends the original file, and this tab stops asking about its values', async () => {
+  const page = await open(context, 'https://grok.com/', 'textarea');
   await pick(page, [asFile('.env', SECRET_ENV)]);
   await panel(page).getByRole('button', { name: /Attach anyway/ }).click();
   await waitForFiles(page, 1);
   assert.equal((await received(page))[0].text, SECRET_ENV);
+  assert.match(await page.locator('prompt-tracer-toast').getByRole('status').textContent(), /^Attached as written\. Won't ask about it again in this tab\./);
 
   await pick(page, [asFile('.env', SECRET_ENV)]);
-  await assert.doesNotReject(panel(page).getByRole('dialog').waitFor({ timeout: 2000 }), 'the same file is held again');
+  await waitForFiles(page, 2);
+  assert.equal(await panel(page).count(), 0, 'the same file is not held again');
+  await page.locator('#composer').click();
+  await page.keyboard.type(`the key ${KEY}`);
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => window.__sent.length === 1, null, { timeout: 3000 });
+  assert.equal(await panel(page).count(), 0, 'nor the same value in a message');
+  await page.close();
+});
+
+test('the file panel shows each value with what replaces it', async () => {
+  const page = await open(context, 'https://claude.ai/');
+  await pick(page, [asFile('.env', SECRET_ENV + `AGAIN=${KEY}\n`)]);
+  await panel(page).getByRole('dialog').waitFor();
+  const rows = await panel(page).getByRole('listitem').allTextContents();
+  assert.equal(rows.length, 1);
+  assert.match(rows[0], /OpenAI key.*→ {2}\[OPENAI_KEY_1\].*\.env, lines 2, 3/);
   await page.close();
 });
 

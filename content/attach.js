@@ -49,6 +49,12 @@
 
   async function holdOrThrow(files, deliver) {
     const results = await Promise.all(files.map((f) => PT.files.check(f)));
+    // Values this tab was told to let through don't hold a file.
+    for (const r of results) {
+      if (r.status !== 'found') continue;
+      r.findings = PT.memory.filter(r.findings);
+      if (!r.findings.length) r.status = 'clean';
+    }
     const flagged = results.filter((r) => r.status === 'found');
     if (!flagged.length) return deliver(files);
     await ready();
@@ -56,41 +62,41 @@
     const tags = new Map();
     for (const r of flagged) PT.redaction.extendTags(tags, r.findings);
     const many = flagged.length > 1;
-    const n = flagged.reduce((sum, r) => sum + r.findings.length, 0);
-    const things = n === 1 ? '1 thing' : `${n} things`;
     const clean = results.filter((r) => r.status !== 'found').map((r) => r.file.name);
-    const uniqueTags = [...new Set(flagged.flatMap((r) => r.findings.map((f) => tags.get(PT.redaction.keyOf(f)))))];
+    const rows = PT.describe.rows(flagged.flatMap((r) => {
+      const lines = PT.files.lineNumbers(r.text, r.findings);
+      return r.findings.map((f, i) => ({ finding: f, file: r.file.name, line: lines[i] }));
+    }), tags);
 
     const finish = (choice) => {
       PT.panel.hide('attach');
+      const keys = PT.saves.keysOf(flagged.flatMap((r) => r.findings));
       // Redacted or removed: none of the held values went out.
-      if (choice !== 'anyway') PT.saves.record(PT.saves.keysOf(flagged.flatMap((r) => r.findings)));
+      if (choice !== 'anyway') PT.saves.record(keys);
       deliver(results.flatMap((r) => {
         if (r.status !== 'found') return [r.file];
         if (choice === 'redact') return [PT.files.redactedCopy(r, tags)];
         return choice === 'anyway' ? [r.file] : [];
       }));
+      if (choice === 'anyway') {
+        // Attached as they are: this tab won't ask about these values again.
+        PT.memory.remember([...keys.keys()]);
+        PT.panel.toast({
+          anchor: PT.editor.find(),
+          text: `Attached as written. Won't ask about ${keys.size === 1 ? 'it' : `these ${keys.size}`} again in this tab.`,
+          action: { label: 'Ask again', run: () => PT.memory.forget([...keys.keys()]) },
+        });
+      }
     };
 
     PT.panel.show({
       owner: 'attach',
       anchor: PT.editor.find(),
-      title: many
-        ? `Files held: ${things} in ${flagged.length} files shouldn't leave your browser`
-        : `File held: ${things} in ${flagged[0].file.name} shouldn't leave your browser`,
-      items: flagged.flatMap((r) => {
-        const lines = PT.files.lineNumbers(r.text, r.findings);
-        return r.findings.map((f, i) => ({
-          name: PT.describe.name(f.label),
-          preview: PT.describe.preview(f),
-          where: `${r.file.name}, line ${lines[i]}`,
-        }));
-      }),
+      title: PT.describe.attachTitle(rows, flagged.map((r) => r.file.name)),
+      items: rows.map((r) => ({ ...r, preview: `${r.preview}  →  ${r.tag}` })),
       note: [
-        many ? 'The redacted copies have ' : 'The redacted copy has ',
-        ...PT.panel.tagList(uniqueTags),
-        ` in their place. The ${many ? 'files' : 'file'} on your computer ${many ? "aren't" : "isn't"} changed.`,
-        ...(clean.length ? [` ${clean.join(', ')} had nothing to hold and ${clean.length > 1 ? 'are' : 'is'} attached as ${clean.length > 1 ? 'they are' : 'it is'}.`] : []),
+        `The ${many ? 'files' : 'file'} on your computer ${many ? "aren't" : "isn't"} changed.`,
+        ...(clean.length ? [` ${clean.join(', ')} ${clean.length > 1 ? 'are' : 'is'} attached as normal.`] : []),
       ],
       actions: [
         { label: many ? 'Attach redacted copies' : 'Attach redacted copy', key: 'Enter', style: 'primary', run: () => finish('redact') },

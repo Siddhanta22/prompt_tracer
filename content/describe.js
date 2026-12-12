@@ -4,6 +4,7 @@
  */
 (function (root) {
   const PT = root.PromptTracer || (root.PromptTracer = {});
+  if (typeof require === 'function' && typeof module === 'object') require('../engine/redact.js');
 
   const NAMES = {
     ANTHROPIC_KEY: 'Anthropic key', OPENAI_KEY: 'OpenAI key', OPENROUTER_KEY: 'OpenRouter key',
@@ -50,7 +51,115 @@
     return line;
   }
 
-  const describe = { name, preview, lineOf };
+  // "line 3", "lines 3, 7", "lines 1, 2, 3 and 3 more".
+  function lineList(lines) {
+    const sorted = [...new Set(lines)].sort((a, b) => a - b);
+    if (sorted.length === 1) return `line ${sorted[0]}`;
+    const shown = sorted.slice(0, 3).join(', ');
+    return sorted.length > 3 ? `lines ${shown} and ${sorted.length - 3} more` : `lines ${shown}`;
+  }
+
+  // Where a value is: its lines, per file for attachments.
+  function whereOf(places) {
+    const byFile = new Map();
+    for (const p of places) {
+      if (!byFile.has(p.file)) byFile.set(p.file, []);
+      byFile.get(p.file).push(p.line);
+    }
+    return [...byFile].map(([file, lines]) => (file === undefined ? lineList(lines) : `${file}, ${lineList(lines)}`)).join('; ');
+  }
+
+  const keyOf = (f) => root.PromptTracer.redaction.keyOf(f);
+
+  /**
+   * The rows a panel lists, one per value: [{ id, keys, tier, label, kind,
+   * name, preview, tag, where, count }]. items: [{ finding, line, file? }],
+   * every place a value appears; tags: Map(value key -> tag). Possible
+   * (unsure) values come first, since they are the ones to decide on. Past
+   * `limit` rows, values sharing a label are grouped into one row.
+   */
+  function rows(items, tags, { limit = 12 } = {}) {
+    const byKey = new Map();
+    for (const { finding: f, line, file } of items) {
+      const key = keyOf(f);
+      if (!byKey.has(key)) {
+        byKey.set(key, {
+          id: key, keys: [key], tier: f.tier, label: f.label, kind: f.kind,
+          name: name(f.label) + (f.tier === 'unsure' ? '?' : ''),
+          preview: preview(f), tag: tags.get(key), places: [], count: 1,
+        });
+      }
+      byKey.get(key).places.push({ line, file });
+    }
+    const order = (r) => (r.tier === 'unsure' ? 0 : 1);
+    let list = [...byKey.values()].sort((a, b) => order(a) - order(b)); // stable: first appearance within a tier
+    if (list.length > limit) list = group(list);
+    return list.map(({ places, ...r }) => ({ ...r, where: r.where || whereOf(places) }));
+  }
+
+  function group(list) {
+    const out = [];
+    const groups = new Map(); // tier + label -> rows
+    for (const r of list) {
+      const k = `${r.tier}\u0000${r.label}`;
+      if (!groups.has(k)) {
+        groups.set(k, []);
+        out.push(k);
+      }
+      groups.get(k).push(r);
+    }
+    return out.map((k) => {
+      const members = groups.get(k);
+      if (members.length === 1) return members[0];
+      const [first] = members;
+      const lines = members.flatMap((r) => r.places.map((p) => p.line));
+      const files = new Set(members.flatMap((r) => r.places.map((p) => p.file)).filter(Boolean));
+      const span = `lines ${Math.min(...lines)}–${Math.max(...lines)}`;
+      return {
+        id: `group\u0000${k}`, keys: members.flatMap((r) => r.keys), tier: first.tier, label: first.label, kind: first.kind,
+        name: `${name(first.label)}${first.tier === 'unsure' ? '?' : ''} × ${members.length}`,
+        preview: `${members.length} different values`,
+        tag: `${members[0].tag} to ${members[members.length - 1].tag}`,
+        where: files.size > 1 ? `${files.size} files` : files.size ? `${[...files][0]}, ${span}` : span,
+        places: [], count: members.length,
+      };
+    });
+  }
+
+  const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+  // "2 secrets and 1 possible password".
+  function amounts(rowList) {
+    const count = (tier) => rowList.filter((r) => r.tier === tier).reduce((n, r) => n + r.count, 0);
+    const sure = count('sure');
+    const unsure = count('unsure');
+    const onlyPasswords = rowList.filter((r) => r.tier === 'unsure').every((r) => r.label === 'PASSWORD');
+    const parts = [];
+    if (sure) parts.push(plural(sure, 'secret'));
+    if (unsure) parts.push(plural(unsure, onlyPasswords ? 'possible password' : 'possible secret'));
+    return parts.join(' and ');
+  }
+
+  // The stop panel's title and main button, given the ids of rows redacted.
+  function sendSummary(rowList, done) {
+    const total = rowList.reduce((n, r) => n + r.count, 0);
+    const redacted = rowList.filter((r) => done.has(r.id)).reduce((n, r) => n + r.count, 0);
+    const left = total - redacted;
+    let title;
+    if (!redacted) title = `Not sent: ${amounts(rowList)}`;
+    else if (left) title = `${redacted} of ${total} redacted`;
+    else title = total === 1 ? 'Redacted' : `All ${total} redacted`;
+    return { title, primary: left ? 'Redact all & send' : 'Send', anyway: left > 0 };
+  }
+
+  function attachTitle(rowList, fileNames) {
+    const what = amounts(rowList);
+    return fileNames.length === 1
+      ? `Not attached: ${fileNames[0]} has ${what}`
+      : `Not attached: ${fileNames.length} files have ${what}`;
+  }
+
+  const describe = { name, preview, lineOf, rows, sendSummary, attachTitle };
   PT.describe = describe;
   if (typeof module === 'object' && module.exports) module.exports = describe;
 })(globalThis);

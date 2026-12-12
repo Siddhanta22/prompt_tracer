@@ -1,8 +1,8 @@
 {
   "name": "prompt-tracer",
-  "version": "2.3.0",
+  "version": "3.0.0",
   "private": true,
-  "description": "Leak check for AI chats (Chrome extension). Development scripts only; nothing here ships in the extension.",
+  "description": "Stops secrets before they reach AI chats (Chrome extension). Development scripts only; nothing here ships in the extension.",
   "license": "MIT",
   "engines": {
     "node": ">=22"

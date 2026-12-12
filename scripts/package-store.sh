@@ -16,6 +16,9 @@ zip -r "$OUT" \
   background.js \
   popup.html \
   popup.js \
+  welcome.html \
+  welcome.js \
+  ui/ \
   engine/validators.js \
   engine/rules.js \
   engine/known-test-values.js \
