@@ -352,6 +352,19 @@ class PromptOptimizer {
 
 }
 
+// Everything rendered into the panel via innerHTML that came from the user
+// (their prompt) or from an AI response (feedback, rewrites) must go through
+// this. The panel lives on the chat site's own origin, so unescaped text
+// there is script execution on chatgpt.com / claude.ai.
+function escapeHTML(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 const CORE_METRIC_KEYS = ['clarity', 'specificity', 'structure', 'context', 'intent', 'completeness'];
 
 function buildStoredMetrics(analysis) {
@@ -1259,7 +1272,7 @@ class PromptTracer {
               <button id="copy-optimized" class="pt-btn pt-btn-primary" style="padding: 6px 12px; font-size: 11px;">Copy</button>
             </div>
             <div style="background: var(--pt-accent-subtle); border: 1px solid var(--pt-border); border-radius: var(--pt-radius-md); padding: 14px; font-size: 13px; line-height: 1.6; color: var(--pt-text-primary); position: relative; max-height: 200px; overflow-y: auto;">
-              <div id="optimized-text" style="white-space: pre-wrap; word-wrap: break-word;">${llmOptimizedPrompt}</div>
+              <div id="optimized-text" style="white-space: pre-wrap; word-wrap: break-word;">${escapeHTML(llmOptimizedPrompt)}</div>
             </div>
             <div style="margin-top: 10px;">
               <button id="use-optimized" class="pt-btn pt-btn-primary" style="width: 100%; padding: 12px; font-size: 14px;">
@@ -1544,7 +1557,7 @@ class PromptTracer {
     const checklist = (checks || []).map(({ ok, label }) => `
       <div style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: ${ok ? 'var(--pt-text-primary)' : 'var(--pt-text-secondary)'};">
         <span style="flex-shrink: 0; display: flex;">${ok ? checkIcon : emptyIcon}</span>
-        <span>${label}</span>
+        <span>${escapeHTML(label)}</span>
       </div>
     `).join('');
 
@@ -1597,10 +1610,10 @@ class PromptTracer {
       <div style="display: flex; flex-direction: column; gap: 10px;">
         ${prioritized.map(item => `
           <div style="display: flex; align-items: flex-start; gap: 10px; padding-left: 10px; border-left: 3px solid ${borderColor[item.type] || borderColor.info};">
-            <span style="font-size: 15px; flex-shrink: 0;">${item.icon}</span>
+            <span style="font-size: 15px; flex-shrink: 0;">${escapeHTML(item.icon)}</span>
             <div style="flex: 1; min-width: 0;">
-              <div style="font-size: 12px; font-weight: 600; color: var(--pt-text-primary); margin-bottom: 2px;">${item.title}</div>
-              <div style="font-size: 11px; color: var(--pt-text-secondary); line-height: 1.4;">${item.suggestion || item.message}</div>
+              <div style="font-size: 12px; font-weight: 600; color: var(--pt-text-primary); margin-bottom: 2px;">${escapeHTML(item.title)}</div>
+              <div style="font-size: 11px; color: var(--pt-text-secondary); line-height: 1.4;">${escapeHTML(item.suggestion || item.message)}</div>
             </div>
           </div>
         `).join('')}

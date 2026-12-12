@@ -14,6 +14,16 @@ function normalizePromptScore(metrics) {
     return Math.round(scores.reduce((a, b) => a + b, 0) / keys.length);
 }
 
+// Stored prompts are user text; never render them as markup.
+function escapeHTML(value) {
+    return String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
 document.addEventListener('DOMContentLoaded', function() {
     // Initialize tabs
     initializeTabs();
@@ -179,7 +189,7 @@ function updateRecentPrompts(history) {
         const scoreClass = getScoreClass(score);
         
         promptItem.innerHTML = `
-            <div class="prompt-text">${truncateText(prompt.prompt, 80)}</div>
+            <div class="prompt-text">${escapeHTML(truncateText(prompt.prompt || '', 80))}</div>
             <div class="prompt-meta">
                 <div class="prompt-platform">
                     <span>${getPlatformIcon(prompt.platform)}</span>
