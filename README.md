@@ -30,12 +30,22 @@ Updating from 1.x deletes everything 1.x stored, including prompt history and an
 
 To build a Chrome Web Store upload ZIP: `scripts/package-store.sh`.
 
+## How detection works
+
+The engine in [`engine/`](engine/) is plain JavaScript with no page access, so it is tested on its own. For each rule it runs: keyword prefilter, pattern match, randomness and placeholder checks, a skip list of published test values (Stripe test cards, AWS's example key, example IBANs and SSNs), then checksums (GitHub's CRC32, Luhn, IBAN mod-97, SSN rules).
+
+- **Sure** findings (a key with a provider prefix, a checksum-valid number) will stop the send.
+- **Unsure** findings (generic `password = ...` or `api_key = ...` assignments) will only be underlined.
+
+Provider rules are adapted from Betterleaks and gitleaks (see [NOTICE](NOTICE)). Measured quality: [docs/quality-report.md](docs/quality-report.md).
+
 ## Tests
 
 Tests use Node's built-in test runner (Node 22 or later) and need no install:
 
 ```bash
-npm test
+npm test          # unit tests and the quality targets
+npm run quality   # regenerate docs/quality-report.md
 ```
 
 They also run on every pull request.
@@ -57,4 +67,4 @@ git log --all --format='%h %s' | grep -F 'Read the prompt box'
 
 ## License
 
-MIT, see [LICENSE](LICENSE). Detection rules are adapted from [Betterleaks](https://github.com/betterleaks/betterleaks) and [gitleaks](https://github.com/gitleaks/gitleaks), both MIT; [NOTICE](NOTICE) lists the pinned versions and their licenses.
+MIT, see [LICENSE](LICENSE). Provider detection rules are adapted from [Betterleaks](https://github.com/betterleaks/betterleaks) and [gitleaks](https://github.com/gitleaks/gitleaks), both MIT; [NOTICE](NOTICE) lists the pinned versions and their licenses.
