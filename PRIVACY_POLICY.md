@@ -1,135 +1,37 @@
 # Privacy Policy for Prompt Tracer
 
-**Last Updated: May 2026**
+**Last updated: December 2026 (version 2.0.0)**
 
-## Overview
+Prompt Tracer is being rebuilt as an on-device leak check for AI chats. This policy describes what version 2.0.0 actually does, and the rules every later 2.x version will follow.
 
-Prompt Tracer ("we," "our," or "us") is committed to protecting your privacy. This Privacy Policy explains how our browser extension collects, uses, and protects your information.
+## What version 2.0.0 does
 
-## Information We Collect
+Version 2.0.0 is a placeholder while the leak check is built. It:
 
-### Information We DO NOT Collect
-- **No Personal Data**: We do not collect, store, or transmit any personal information
-- **No Prompt Content**: Your prompts are never sent to external servers
-- **No Usage Analytics**: We do not track your browsing habits or extension usage
-- **No API Keys**: Your API keys (if provided) are stored locally on your device only
+- **Runs on no website.** It injects no scripts into any page, including ChatGPT, Claude, Grok and Gemini, so it cannot read anything you type.
+- **Has no network access.** Its only permission is `storage`. It has no host permissions, so it cannot contact any server.
+- **Stores nothing about you.** The popup shows only the extension's name and version.
 
-### Information We Store Locally
-- **Prompt History**: Your analyzed prompts are stored locally in your browser
-- **Performance Metrics**: Scoring and analytics data stored on your device
-- **Settings**: Your extension preferences stored locally
-- **API Keys** (Optional): If you choose to use premium features, your API keys are stored locally
+## Data from 1.x is deleted
 
-## How We Use Your Information
+Versions 1.x (the prompt optimizer) stored data in your browser, including up to 100 of your prompts and, if you added one, your OpenAI API key. When Prompt Tracer updates from any 1.x version to 2.x, it **deletes all of that data** from the extension's storage once, automatically. It is not exported or sent anywhere first.
 
-### Local Processing Only
-- **Prompt Analysis**: All analysis happens on your device using local algorithms
-- **Performance Tracking**: Metrics are calculated and stored locally
-- **Optimization**: Prompt improvements are generated using local rules and your own API keys
+If you saved an OpenAI API key in 1.x, consider revoking it at [platform.openai.com/api-keys](https://platform.openai.com/api-keys) if you no longer use it elsewhere.
 
-### Optional Premium Features
-- **AI Optimization**: If you provide an API key, it's used to call OpenAI's API directly from your browser
-- **Your Control**: You control whether to use premium features and can disable them anytime
+## Rules for the leak check (2.x)
 
-## Data Storage and Security
+When the leak check ships, it will follow these rules:
 
-### Local Storage
-- All data is stored locally in your browser using Chrome's storage API
-- Data never leaves your device unless you explicitly export it
-- You can clear all data at any time through the extension settings
+1. **Detection happens on your device only.** Your text is checked inside your browser tab. It is never sent to a server, an AI model or any other service to be checked.
+2. **No prompt text is stored.** At most, the extension keeps counts (for example, "3 API keys caught this week"), never the text it checked or what it found.
+3. **No network access.** The extension will not request permission to contact any server.
 
-### API Key Security
-- API keys are stored locally in encrypted browser storage
-- Keys are only used for direct API calls from your browser
-- We never have access to your API keys or API usage
+Any change to these rules will be stated in this policy before it ships.
 
-## Third-Party Services
+## Third parties
 
-### OpenAI API (Optional)
-- Only used if you provide your own API key
-- Calls are made directly from your browser to OpenAI
-- We do not intercept or store API responses
-- You are responsible for API usage costs
+None. Prompt Tracer uses no analytics, tracking, advertising or third-party services.
 
-### No Other Third Parties
-- We do not use analytics services
-- We do not use tracking pixels
-- We do not share data with advertisers
+## Contact
 
-## Your Rights and Choices
-
-### Data Control
-- **Export Data**: You can export your prompt history at any time
-- **Clear Data**: You can delete all stored data through settings
-- **Disable Features**: You can disable any feature you don't want to use
-
-### Privacy Settings
-- **Auto Analysis**: Can be disabled in settings
-- **Data Storage**: Can be disabled to prevent local storage
-- **Premium Features**: Can be disabled to prevent API usage
-
-## Data Retention
-
-### Local Data
-- Prompt history is kept for the last 100 prompts by default
-- You can change this limit or disable storage entirely
-- Data persists until you clear it or uninstall the extension
-
-### API Usage
-- No API usage data is stored by us
-- Check your OpenAI dashboard for API usage information
-
-## Children's Privacy
-
-Prompt Tracer is not intended for children under 13. We do not knowingly collect personal information from children under 13.
-
-## Changes to This Policy
-
-We may update this Privacy Policy from time to time. We will notify you of any changes by:
-- Updating the "Last Updated" date at the top of this policy
-- Posting the new policy in the extension
-
-## Contact Information
-
-If you have questions about this Privacy Policy, please contact us at:
-- Email: privacy@prompttracer.com
-- GitHub: https://github.com/yourusername/prompt_tracer
-
-## Compliance
-
-### GDPR Compliance
-- **Right to Access**: You can export your data anytime
-- **Right to Deletion**: You can clear all data anytime
-- **Data Portability**: Export functionality provided
-- **Consent**: All data processing is with your explicit consent
-
-### CCPA Compliance
-- **No Sale of Data**: We do not sell personal information
-- **Right to Know**: This policy discloses all data practices
-- **Right to Delete**: Clear data functionality provided
-
-## Technical Implementation
-
-### Browser Permissions
-- **activeTab**: To analyze prompts on AI platforms
-- **storage**: To save your preferences and prompt history locally
-- **scripting**: To inject analysis functionality
-- **downloads**: To export your data
-
-### Data Flow
-1. You type a prompt on an AI platform
-2. Extension analyzes it locally on your device
-3. Results are stored locally (if enabled)
-4. Optional: Premium optimization using your API key
-5. No data is transmitted to our servers
-
-## Open Source
-
-Prompt Tracer is open source. You can review the code at:
-https://github.com/yourusername/prompt_tracer
-
-This transparency allows you to verify our privacy practices.
-
----
-
-**Your privacy is our priority. Prompt Tracer is designed to work entirely locally, giving you complete control over your data.**
+Questions or concerns: open an issue at [github.com/Siddhanta22/prompt_tracer/issues](https://github.com/Siddhanta22/prompt_tracer/issues).

@@ -12,11 +12,8 @@ rm -f "$OUT"
 zip -r "$OUT" \
   manifest.json \
   background.js \
-  content.js \
   popup.html \
   popup.js \
-  chart.js \
-  interactive-tutorial.js \
   icons/ \
   -x "*.DS_Store" "*/.*"
 
