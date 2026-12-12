@@ -713,111 +713,62 @@ class PromptTracer {
     }, 10000);
   }
 
+  // One place that decides which element is "the prompt box". The old code
+  // took document.querySelector('div[contenteditable="true"]') — the FIRST
+  // editable on the page — so while editing an earlier message (or any
+  // other rich-text field the site renders above the composer) it analyzed
+  // the wrong text. Prefer what the user is actually typing in, then the
+  // last box they typed in, then the last visible platform match (the
+  // composer sits at the bottom of the page, below any edit boxes).
+  getComposerSelectors() {
+    const common = ['div[contenteditable="true"]', 'textarea'];
+    const byPlatform = {
+      gpt: ['#prompt-textarea'],
+      claude: ['div.ProseMirror[contenteditable="true"]'],
+      grok: ['textarea'],
+      gemini: ['rich-textarea div[contenteditable="true"]']
+    };
+    return [...(byPlatform[this.platform] || []), ...common];
+  }
+
+  isComposerCandidate(el) {
+    if (!el || !el.isConnected) return false;
+    if (!(el.isContentEditable || el.tagName === 'TEXTAREA')) return false;
+    // Never treat our own UI (panel, tutorial, modals) as the composer.
+    if (el.closest('#prompt-tracer-panel, #prompt-tracer-tutorial, .pt-modal-overlay')) return false;
+    return true;
+  }
+
+  findComposer() {
+    let active = document.activeElement;
+    // Focus inside a contenteditable lands on the editing host or a child.
+    if (active && active.isContentEditable) {
+      while (active.parentElement && active.parentElement.isContentEditable) active = active.parentElement;
+    }
+    if (this.isComposerCandidate(active)) {
+      this.lastComposer = active;
+      return active;
+    }
+    if (this.isComposerCandidate(this.lastComposer)) return this.lastComposer;
+
+    for (const selector of this.getComposerSelectors()) {
+      const matches = [...document.querySelectorAll(selector)]
+        .filter(el => this.isComposerCandidate(el) && el.getClientRects().length > 0);
+      if (matches.length) return matches[matches.length - 1];
+    }
+    return null;
+  }
+
+  getComposerText(el) {
+    if (!el) return '';
+    // innerText (not textContent) keeps the line breaks between the <p>
+    // blocks rich-text editors render, so multi-line prompts stay intact.
+    return (el.tagName === 'TEXTAREA' ? el.value : el.innerText) || '';
+  }
+
   findAndCapturePrompt() {
-    console.log('findAndCapturePrompt called, platform:', this.platform);
-    // Platform-specific prompt detection
-    switch (this.platform) {
-      case 'gpt':
-        console.log('Capturing GPT prompt...');
-        this.captureGPTPrompt();
-        break;
-      case 'claude':
-        console.log('Capturing Claude prompt...');
-        this.captureClaudePrompt();
-        break;
-      case 'grok':
-        console.log('Capturing Grok prompt...');
-        this.captureGrokPrompt();
-        break;
-      case 'gemini':
-        console.log('Capturing Gemini prompt...');
-        this.captureGeminiPrompt();
-        break;
-    }
-  }
-
-  captureGPTPrompt() {
-    // ChatGPT specific selectors - prioritize contenteditable div
-    const selectors = [
-      'div[contenteditable="true"]',
-      'textarea[data-id="root"]',
-      'textarea[placeholder*="Message"]',
-      'textarea'
-    ];
-
-    for (const selector of selectors) {
-      const element = document.querySelector(selector);
-      if (element) {
-        // Get value from either value property or textContent
-        const value = element.value || element.textContent || '';
-        if (value.trim()) {
-          console.log('Found prompt in', selector, ':', value.trim());
-          this.capturePrompt(value.trim());
-          break;
-        }
-      }
-    }
-  }
-
-  captureClaudePrompt() {
-    // Claude specific selectors
-    const selectors = [
-      'div[contenteditable="true"]',
-      'textarea[placeholder*="Message"]',
-      'textarea'
-    ];
-
-    for (const selector of selectors) {
-      const element = document.querySelector(selector);
-      if (element) {
-        const value = element.value || element.textContent || '';
-        if (value.trim()) {
-          this.capturePrompt(value.trim());
-          break;
-        }
-      }
-    }
-  }
-
-  captureGrokPrompt() {
-    // Grok specific selectors
-    const selectors = [
-      'textarea[placeholder*="Message"]',
-      'textarea[aria-label*="Ask"]',
-      'div[contenteditable="true"]',
-      'textarea'
-    ];
-
-    for (const selector of selectors) {
-      const element = document.querySelector(selector);
-      if (element) {
-        const value = element.value || element.textContent || '';
-        if (value.trim()) {
-          this.capturePrompt(value.trim());
-          break;
-        }
-      }
-    }
-  }
-
-  captureGeminiPrompt() {
-    // Gemini specific selectors
-    const selectors = [
-      'textarea[placeholder*="Message"]',
-      'div[contenteditable="true"]',
-      'textarea'
-    ];
-
-    for (const selector of selectors) {
-      const element = document.querySelector(selector);
-      if (element) {
-        const value = element.value || element.textContent || '';
-        if (value.trim()) {
-          this.capturePrompt(value.trim());
-          break;
-        }
-      }
-    }
+    const text = this.getComposerText(this.findComposer()).trim();
+    if (text) this.capturePrompt(text);
   }
 
   capturePrompt(promptText) {
@@ -1301,33 +1252,18 @@ class PromptTracer {
       useButton.addEventListener('click', () => {
         const text = panel.querySelector('#optimized-text').textContent;
         
-        // Try to find and fill the input field
-        const selectors = {
-          gpt: ['div[contenteditable="true"]', 'textarea[data-id="root"]', 'textarea[placeholder*="Message"]'],
-          claude: ['div[contenteditable="true"]', 'textarea[placeholder*="Message"]'],
-          grok: ['textarea[placeholder*="Message"]', 'textarea[aria-label*="Ask"]', 'div[contenteditable="true"]', 'textarea'],
-          gemini: ['textarea[placeholder*="Message"]', 'div[contenteditable="true"]']
-        };
-        
-        const platformSelectors = selectors[this.platform] || selectors.gpt;
+        const element = this.findComposer();
         let filled = false;
-        
-        for (const selector of platformSelectors) {
-          const element = document.querySelector(selector);
-          if (element) {
-            if (element.contentEditable === 'true') {
-              element.textContent = text;
-              element.dispatchEvent(new Event('input', { bubbles: true }));
-              filled = true;
-            } else if (element.tagName === 'TEXTAREA') {
-              element.value = text;
-              element.dispatchEvent(new Event('input', { bubbles: true }));
-              filled = true;
-            }
-            if (filled) break;
-          }
+        if (element && element.isContentEditable) {
+          element.textContent = text;
+          element.dispatchEvent(new Event('input', { bubbles: true }));
+          filled = true;
+        } else if (element && element.tagName === 'TEXTAREA') {
+          element.value = text;
+          element.dispatchEvent(new Event('input', { bubbles: true }));
+          filled = true;
         }
-        
+
         if (filled) {
           useButton.textContent = '✓ Prompt inserted!';
           useButton.style.background = 'var(--pt-success)';
@@ -1554,46 +1490,31 @@ class PromptTracer {
   monitorInputField() {
     if (!this.settings.autoAnalysis) return;
 
-    // Platform-specific input field monitoring
-    const selectors = {
-      gpt: ['div[contenteditable="true"]', 'textarea[data-id="root"]', 'textarea[placeholder*="Message"]'],
-      claude: ['div[contenteditable="true"]', 'textarea[placeholder*="Message"]'],
-      grok: ['textarea[placeholder*="Message"]', 'textarea[aria-label*="Ask"]', 'div[contenteditable="true"]', 'textarea'],
-      gemini: ['textarea[placeholder*="Message"]', 'div[contenteditable="true"]']
-    };
+    const element = this.findComposer();
+    if (!element) return;
 
-    const platformSelectors = selectors[this.platform] || selectors.gpt;
+    const trimmedValue = this.getComposerText(element).trim();
 
-    for (const selector of platformSelectors) {
-      const element = document.querySelector(selector);
-      if (!element) continue;
-
-      const currentValue = element.value || element.textContent || '';
-      const trimmedValue = currentValue.trim();
-
-      if (trimmedValue.length === 0) {
-        if (this.lastMonitoredValue) {
-          this.lastMonitoredValue = '';
-          clearTimeout(this.debounceTimer);
-          const existingPanel = document.getElementById('prompt-tracer-panel');
-          if (existingPanel) existingPanel.remove();
-          this.currentPanel = null;
-        }
-        break;
-      }
-
-      if (trimmedValue.length >= 3 && trimmedValue !== this.lastMonitoredValue) {
-        this.lastMonitoredValue = trimmedValue;
-        // Debounce: wait for a pause in typing before re-analyzing, instead
-        // of reacting to every keystroke. This is what was making the panel
-        // feel "shaky" — it was rebuilding on almost every character typed.
+    if (trimmedValue.length === 0) {
+      if (this.lastMonitoredValue) {
+        this.lastMonitoredValue = '';
         clearTimeout(this.debounceTimer);
-        this.debounceTimer = setTimeout(() => {
-          this.capturePrompt(trimmedValue);
-        }, 700);
+        const existingPanel = document.getElementById('prompt-tracer-panel');
+        if (existingPanel) existingPanel.remove();
+        this.currentPanel = null;
       }
+      return;
+    }
 
-      break;
+    if (trimmedValue.length >= 3 && trimmedValue !== this.lastMonitoredValue) {
+      this.lastMonitoredValue = trimmedValue;
+      // Debounce: wait for a pause in typing before re-analyzing, instead
+      // of reacting to every keystroke. This is what was making the panel
+      // feel "shaky" — it was rebuilding on almost every character typed.
+      clearTimeout(this.debounceTimer);
+      this.debounceTimer = setTimeout(() => {
+        this.capturePrompt(trimmedValue);
+      }, 700);
     }
   }
 
