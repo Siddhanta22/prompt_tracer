@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Prompt Tracer: Keep Secrets Out of Your Prompts",
   "short_name": "Prompt Tracer",
-  "version": "3.0.0",
+  "version": "3.0.1",
   "description": "Catches API keys, passwords and card numbers before you send them to ChatGPT, Claude, Gemini and more. Runs on your device.",
   "author": "Prompt Tracer Team",
   "homepage_url": "https://github.com/Siddhanta22/prompt_tracer",

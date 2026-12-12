@@ -1,10 +1,10 @@
 # Privacy Policy for Prompt Tracer
 
-**Last updated: December 2026 (version 3.0.0)**
+**Last updated: December 2026 (version 3.0.1)**
 
 Prompt Tracer keeps your secrets out of your prompts: it warns you before you send API keys, passwords or personal data in a prompt on ChatGPT, Claude, Gemini or the other sites listed below, and every check runs on your own device.
 
-## What version 3.0.0 does
+## What version 3.0.1 does
 
 **Where it runs.** Only on these sites: ChatGPT (chatgpt.com), Claude (claude.ai), Gemini (gemini.google.com), Grok (grok.com), DeepSeek (chat.deepseek.com), Copilot (copilot.microsoft.com), Perplexity (perplexity.ai) and Le Chat (chat.mistral.ai). Chrome shows this at install as permission to "read and change your data" on those sites. The extension needs it to read the message you are writing and the files you attach, and, if you choose to redact, to replace the sensitive parts.
 

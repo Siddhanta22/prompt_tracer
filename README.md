@@ -2,7 +2,7 @@
 
 **Keeps your secrets out of your prompts.** Paste an API key, a password or a card number into a prompt on ChatGPT, Claude, Gemini, Grok, DeepSeek, Copilot, Perplexity or Le Chat, and Prompt Tracer catches it before it's sent. Every check runs on your own device, and nothing is ever sent anywhere.
 
-## What it does (3.0.0)
+## What it does (3.0.1)
 
 - **Underlines as you type.** A red wavy line marks something that will be stopped. An amber dotted line marks something that might be a secret, such as `password = ...`.
 - **Holds the send.** Press Enter with a secret in the message, and the message waits while a panel lists everything found, possible passwords included.
