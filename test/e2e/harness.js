@@ -28,6 +28,7 @@ async function launch() {
   // Anything not handled below is blocked, so tests never touch the network.
   await context.route('**/*', (route) => {
     const url = new URL(route.request().url());
+    if (url.protocol === 'chrome-extension:') return route.continue(); // the extension's own pages
     const site = `${url.protocol}//${url.host}/`;
     if (SITES[site] && route.request().resourceType() === 'document') {
       return route.fulfill({ contentType: 'text/html', body: MOCK.replace('<html lang="en">', `<html lang="en" data-editor="${SITES[site]}">`) });
@@ -49,4 +50,12 @@ async function open(context, site, editor) {
 const sent = (page) => page.evaluate(() => window.__sent);
 const received = (page) => page.evaluate(() => window.__files);
 
-module.exports = { launch, open, sent, received, SITES };
+// The extension's service worker, to read and clear its storage.
+async function worker(context) {
+  return context.serviceWorkers()[0] || context.waitForEvent('serviceworker');
+}
+const storage = async (context) => (await worker(context)).evaluate(() => chrome.storage.local.get(null));
+const clearStorage = async (context) => (await worker(context)).evaluate(() => chrome.storage.local.clear());
+const extensionId = async (context) => new URL((await worker(context)).url()).host;
+
+module.exports = { launch, open, sent, received, storage, clearStorage, extensionId, SITES };

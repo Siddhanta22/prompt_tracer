@@ -23,6 +23,7 @@
     'textIndent', 'textTransform', 'textAlign', 'direction', 'tabSize', 'whiteSpace', 'wordBreak', 'overflowWrap'];
 
   let overlay = null; // { host, mirror, textarea, observer }
+  let showUnsure = true; // the "Underline unsure findings" setting
   let lastText = null;
   let pollTimer = null;
 
@@ -34,7 +35,7 @@
     installStyles();
     const model = composer ? PT.editor.read(composer) : { text: '' };
     lastText = model.text;
-    const findings = model.text ? PT.scan(model.text) : [];
+    const findings = model.text ? PT.scan(model.text).filter((f) => f.tier === 'sure' || showUnsure) : [];
     const sure = findings.filter((f) => f.tier === 'sure');
     const unsure = findings.filter((f) => f.tier === 'unsure');
 
@@ -145,6 +146,20 @@ mark.unsure { text-decoration: underline dotted ${AMBER}; text-decoration-thickn
 
   window.addEventListener('input', schedule, true);
   window.addEventListener('focusin', schedule, true);
+
+  // The one setting, changed from the popup; applied at once.
+  const applySetting = (value) => {
+    showUnsure = value !== false;
+    update(PT.editor.find());
+  };
+  try {
+    chrome.storage.local.get('underlineUnsure').then(({ underlineUnsure }) => applySetting(underlineUnsure), () => {});
+    chrome.storage.onChanged.addListener((changes, area) => {
+      if (area === 'local' && 'underlineUnsure' in changes) applySetting(changes.underlineUnsure.newValue);
+    });
+  } catch {
+    // The extension was reloaded while this page was open.
+  }
 
   PT.underline = { update, schedule };
 })(globalThis);

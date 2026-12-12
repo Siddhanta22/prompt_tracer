@@ -16,6 +16,26 @@
   // approval lasts a moment after its first use instead of ending at once.
   let approved = null; // { text, until }
 
+  // Values the user chose to Edit out: { composer, keys: Map(key -> kind) }.
+  // In memory only. Each one counts as saved if it is gone from the message
+  // when it is finally sent.
+  let edited = null;
+
+  // A send is going ahead: count what was stopped earlier (or just redacted)
+  // and is not in the message now.
+  function settle(composer, findings, redacted = new Map()) {
+    const saved = new Map(redacted);
+    if (edited?.composer === composer) for (const [k, v] of edited.keys) saved.set(k, v);
+    edited = null;
+    for (const f of findings) saved.delete(PT.redaction.keyOf(f));
+    PT.saves.record(saved);
+  }
+
+  function rememberEdited(composer, keys) {
+    if (edited?.composer !== composer) edited = { composer, keys: new Map() };
+    for (const [k, v] of keys) edited.keys.set(k, v);
+  }
+
   function check(composer) {
     const model = PT.editor.read(composer);
     const findings = PT.scan(model.text);
@@ -25,10 +45,14 @@
   // A trigger is how the user tried to send, so it can be repeated: an Enter
   // key in the box, a send button, or a form submit.
   function shouldStop(composer, trigger) {
-    const { model, sure } = check(composer);
-    if (!sure.length) return false;
+    const { model, findings, sure } = check(composer);
+    if (!sure.length) {
+      settle(composer, findings);
+      return false;
+    }
     if (approved && model.text === approved.text && (approved.until === null || Date.now() < approved.until)) {
       if (approved.until === null) approved.until = Date.now() + 1000;
+      settle(composer, findings);
       return false;
     }
     approved = null;
@@ -44,6 +68,7 @@
     const uniqueTags = [...new Set(sure.map((f) => tags.get(PT.redaction.keyOf(f))))];
     const edit = () => {
       PT.panel.hide();
+      rememberEdited(composer, PT.saves.keysOf(sure));
       const { model, sure: now } = check(composer);
       if (now.length) PT.editor.select(composer, model, now[0].start, now[0].end);
       else composer.focus();
@@ -74,6 +99,7 @@
 
   async function redactAndSend(composer, trigger, tags) {
     PT.panel.hide();
+    const redacted = new Map(); // key -> kind
     // Replace the last sure finding, re-read, repeat: the editor may re-render
     // after each change, so offsets are never reused across edits.
     for (let i = 0; i < 100; i++) {
@@ -81,6 +107,7 @@
       if (!sure.length) break;
       const f = sure[sure.length - 1];
       PT.redaction.extendTags(tags, [f]);
+      redacted.set(PT.redaction.keyOf(f), f.kind);
       const tag = tags.get(PT.redaction.keyOf(f));
       if (!PT.editor.replace(composer, f.start, f.end, tag)) break;
       if (PT.editor.read(composer).text === model.text) break; // the editor refused the change
@@ -88,9 +115,11 @@
     await frames(2); // let the site's editor and state catch up
     const after = check(composer);
     if (after.sure.length) {
+      rememberEdited(composer, redacted); // what was replaced counts if the message goes out without it
       stop(composer, trigger, after.model.text, after.sure, "Couldn't redact automatically in this box. Edit the message, or send it anyway.", tags);
       return;
     }
+    settle(composer, after.findings, redacted);
     resend(composer, trigger);
   }
 
