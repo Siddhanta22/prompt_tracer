@@ -37,7 +37,7 @@
   editor.addEventListener('input', () => { state = read(); });
   function send() {
     const text = state.trim();
-    if (!text) return;
+    if (!text || window.__busy) return; // like a site still streaming a reply
     window.__sent.push(text);
     const p = document.createElement('p'); p.textContent = text; document.getElementById('log').append(p);
     if (kind === 'textarea') editor.value = ''; else editor.innerHTML = '';

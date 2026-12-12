@@ -2,7 +2,7 @@
 
 **A leak check for AI chats.** Prompt Tracer warns you before you send API keys, passwords or personal data to ChatGPT, Claude, Gemini, Grok, DeepSeek, Copilot, Perplexity or Le Chat, with every check running on your own device.
 
-> **Status: 2.2.0.** Messages are checked while you type and before they're sent. If something would clearly leak, the send is stopped and you choose: **Redact & send**, **Edit**, or **Send anyway**. Text files you attach are checked before the site receives them: **Attach redacted copy**, **Remove file**, or **Attach anyway**. Not yet: images and PDFs, and the "saved you" totals in the popup.
+> **Status: 2.3.0.** Messages are checked while you type and before they're sent. If something would clearly leak, the send is stopped and you choose: **Redact & send**, **Edit**, or **Send anyway**. Text files you attach are checked before the site receives them: **Attach redacted copy**, **Remove file**, or **Attach anyway**. The popup counts the leaks it stopped, by kind. Not yet: images and PDFs.
 
 ## Why it changed
 
@@ -17,7 +17,7 @@ A leak check solves a problem the AI can't: once a secret is sent, it's too late
 ## Privacy rules
 
 1. **Detection on the device only.** Text is checked inside the browser tab, never sent anywhere to be checked.
-2. **No message text stored.** At most, counts of what was caught. Version 2.2.0 stores nothing at all.
+2. **No message text stored.** Only four counts of leaks stopped (secrets, card numbers, IBANs, SSNs) and the one setting. No values, sites or times.
 3. **No network requests.** Site access is used only to read and change the message box, and to read files you attach, on the eight chat sites.
 
 Updating from 1.x deletes everything 1.x stored, including prompt history and any saved OpenAI API key. See [PRIVACY_POLICY.md](PRIVACY_POLICY.md).

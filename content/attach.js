@@ -63,6 +63,8 @@
 
     const finish = (choice) => {
       PT.panel.hide('attach');
+      // Redacted or removed: none of the held values went out.
+      if (choice !== 'anyway') PT.saves.record(PT.saves.keysOf(flagged.flatMap((r) => r.findings)));
       deliver(results.flatMap((r) => {
         if (r.status !== 'found') return [r.file];
         if (choice === 'redact') return [PT.files.redactedCopy(r, tags)];

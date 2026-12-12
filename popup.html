@@ -37,6 +37,8 @@
             --radius-md: 8px;
             --radius-lg: 12px;
             --shadow-card: 0 1px 2px rgba(24, 24, 27, 0.04);
+            --hero-end: #f6f0ff;
+            --hero-border: #dcdcfb;
         }
 
         @media (prefers-color-scheme: dark) {
@@ -63,6 +65,8 @@
                 --danger-subtle: #2c1414;
                 --danger-text: #f29a9a;
                 --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3);
+                --hero-end: #2a1f3d;
+                --hero-border: #33335a;
             }
         }
 
@@ -132,43 +136,162 @@
             color: var(--text-secondary);
         }
 
-        .status {
+
+
+        .hero {
+            border-radius: 14px;
+            padding: 16px 18px;
+            background: linear-gradient(135deg, var(--accent-subtle) 0%, var(--hero-end) 100%);
+            border: 1px solid var(--hero-border);
+        }
+
+        .hero-row { display: flex; align-items: baseline; gap: 10px; }
+
+        #total {
+            font-size: 48px;
+            font-weight: 700;
+            letter-spacing: -1.5px;
+            line-height: 1.1;
+            color: var(--text-primary);
+            font-variant-numeric: tabular-nums;
+        }
+
+        #total-word { font-size: 17px; font-weight: 600; color: var(--text-primary); }
+
+        .hero-sub { font-size: 13px; color: var(--accent-text); margin-top: 2px; }
+
+        .empty {
+            border-radius: 14px;
+            padding: 16px 18px;
             background: var(--bg-subtle);
+            border: 1px dashed var(--border-strong);
+        }
+
+        .empty-title { font-size: 15px; font-weight: 600; color: var(--text-primary); }
+
+        .tiles {
+            list-style: none;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            margin-top: 10px;
+        }
+
+        .tile {
             border: 1px solid var(--border);
             border-radius: var(--radius-lg);
-            padding: 14px 16px;
+            padding: 12px 12px 10px;
+            background: var(--bg);
+            line-height: 1.35;
         }
 
-        .status-title {
+        .tile.zero { opacity: 0.55; }
+
+        .tile-top { display: flex; align-items: center; justify-content: space-between; }
+        .tile-top svg { width: 18px; height: 18px; color: var(--accent); }
+
+        .count {
+            font-size: 22px;
             font-weight: 600;
+            letter-spacing: -0.5px;
             color: var(--text-primary);
-            margin-bottom: 4px;
+            font-variant-numeric: tabular-nums;
         }
 
-        .label {
-            margin-top: 18px;
-            margin-bottom: 6px;
-            font-size: 12px;
-            font-weight: 600;
-            color: var(--text-primary);
-        }
+        .tile-name { margin-top: 6px; font-size: 13px; font-weight: 600; color: var(--text-primary); }
+        .tile-sub { font-size: 11px; color: var(--text-muted); }
 
-        .sites {
-            list-style: none;
+        .reset-row {
             display: flex;
-            flex-wrap: wrap;
-            gap: 6px;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            margin-top: 8px;
+            min-height: 28px;
+            font-size: 11px;
+            color: var(--text-muted);
         }
 
-        .sites li {
-            border: 1px solid var(--border);
-            border-radius: var(--radius-sm);
-            padding: 2px 8px;
+        .link {
+            border: 0;
+            background: none;
+            color: var(--text-secondary);
+            font: inherit;
             font-size: 12px;
+            cursor: pointer;
+            text-decoration: underline;
+            text-underline-offset: 3px;
         }
+
+        .confirm { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--text-secondary); }
+
+        .danger {
+            border: 0;
+            border-radius: var(--radius-sm);
+            background: var(--danger);
+            color: #fff;
+            font: inherit;
+            font-size: 12px;
+            font-weight: 600;
+            padding: 4px 10px;
+            cursor: pointer;
+        }
+
+        [hidden] { display: none !important; }
+
+        button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+        .setting {
+            display: flex;
+            gap: 12px;
+            align-items: flex-start;
+            margin-top: 16px;
+            padding-top: 16px;
+            border-top: 1px solid var(--border);
+        }
+
+        .setting-title { font-size: 13px; font-weight: 600; color: var(--text-primary); }
+        .setting-text { font-size: 12px; line-height: 1.5; margin-top: 2px; }
+        .amber { text-decoration: underline dotted var(--warning); text-decoration-thickness: 2px; text-underline-offset: 3px; }
+        .setting code { font-family: ui-monospace, Menlo, monospace; font-size: 11px; background: var(--bg-muted); border-radius: 4px; padding: 1px 4px; }
+
+        .switch {
+            flex-shrink: 0;
+            width: 40px;
+            height: 24px;
+            border-radius: 12px;
+            border: 0;
+            background: var(--border-strong);
+            position: relative;
+            cursor: pointer;
+            margin-top: 2px;
+        }
+
+        .switch::after {
+            content: '';
+            position: absolute;
+            top: 3px;
+            left: 3px;
+            width: 18px;
+            height: 18px;
+            border-radius: 9px;
+            background: #fff;
+            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+        }
+
+        .switch[aria-checked="true"] { background: var(--accent); }
+        .switch[aria-checked="true"]::after { left: 19px; }
+
+        @media (prefers-reduced-motion: no-preference) {
+            .switch::after { transition: left 0.15s ease; }
+        }
+
+        .where { margin-top: 16px; font-size: 12px; }
+
+
 
         .footer {
-            margin-top: 18px;
+            margin-top: 12px;
             font-size: 12px;
             color: var(--text-muted);
         }
@@ -197,25 +320,59 @@
     </div>
 
     <div class="content">
-        <div class="status">
-            <div class="status-title">Checking your messages</div>
-            Before a message is sent, Prompt Tracer checks it for API keys, passwords, card numbers, IBANs and Social Security numbers, and stops the send if it finds one. Text files you attach are checked too.
+        <div class="hero" id="hero" hidden>
+            <div class="hero-row"><span id="total">0</span><span id="total-word">leaks stopped</span></div>
+            <div class="hero-sub">before they reached a chat</div>
+        </div>
+        <div class="empty" id="empty">
+            <div class="empty-title">Nothing caught yet</div>
+            When Prompt Tracer stops a key or a card number from reaching a chat, it's counted here. Only the count, never what it was.
         </div>
 
-        <div class="label">Works on</div>
-        <ul class="sites">
-            <li>ChatGPT</li>
-            <li>Claude</li>
-            <li>Gemini</li>
-            <li>Grok</li>
-            <li>DeepSeek</li>
-            <li>Copilot</li>
-            <li>Perplexity</li>
-            <li>Le Chat</li>
+        <ul class="tiles" aria-label="Leaks stopped by kind">
+            <li class="tile" data-kind="secret">
+                <div class="tile-top"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="M10.8 12.2L20 3"/><path d="M16 7l3 3"/></svg><span class="count">0</span></div>
+                <div class="tile-name">Secrets</div>
+                <div class="tile-sub">keys, tokens, passwords</div>
+            </li>
+            <li class="tile" data-kind="card">
+                <div class="tile-top"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg><span class="count">0</span></div>
+                <div class="tile-name">Card numbers</div>
+                <div class="tile-sub">checked with Luhn</div>
+            </li>
+            <li class="tile" data-kind="iban">
+                <div class="tile-top"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10l9-6 9 6"/><path d="M5 10v8M9 10v8M15 10v8M19 10v8"/><path d="M3 20h18"/></svg><span class="count">0</span></div>
+                <div class="tile-name">IBANs</div>
+                <div class="tile-sub">bank accounts</div>
+            </li>
+            <li class="tile" data-kind="ssn">
+                <div class="tile-top"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="12" r="2.5"/><path d="M14 10h4M14 14h4"/></svg><span class="count">0</span></div>
+                <div class="tile-name">SSNs</div>
+                <div class="tile-sub">US Social Security</div>
+            </li>
         </ul>
 
+        <div class="reset-row">
+            <span>Counts only. Nothing about what or where.</span>
+            <button type="button" class="link" id="reset" hidden>Reset totals</button>
+            <span class="confirm" id="confirm" hidden>Reset to 0?
+                <button type="button" class="danger" id="reset-yes">Reset</button>
+                <button type="button" class="link" id="reset-no">Cancel</button>
+            </span>
+        </div>
+
+        <div class="setting">
+            <div>
+                <div class="setting-title" id="underline-label">Underline unsure findings</div>
+                <div class="setting-text" id="underline-text">An <span class="amber">amber dotted line</span> under things like <code>password = …</code>. These never stop a send.</div>
+            </div>
+            <button type="button" class="switch" id="underline" role="switch" aria-checked="true" aria-labelledby="underline-label" aria-describedby="underline-text"></button>
+        </div>
+
+        <div class="where">Works on ChatGPT, Claude, Gemini, Grok, DeepSeek, Copilot, Perplexity and Le Chat. Messages and text files are checked; images and PDFs aren't yet.</div>
+
         <div class="footer">
-            Checked on your device. Nothing you type is stored or sent.
+            Checked on your device. Only these totals and your setting are stored.
             <a href="https://github.com/Siddhanta22/prompt_tracer/blob/main/PRIVACY_POLICY.md" target="_blank" rel="noopener noreferrer">Privacy policy</a>
         </div>
     </div>

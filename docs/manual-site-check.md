@@ -32,6 +32,8 @@ The automated browser tests (`test/e2e/`) serve a mock chat app at each site's a
 | 15 | Drag `leak.env` onto the chat | Panel opens; the site's drop area closes after **Remove file** |
 | 16 | Copy `leak.env` in Finder/Explorer, paste into the message box | Panel opens (some sites don't take pasted files at all; then note "no paste") |
 | 17 | Attach `clean.txt` and a screenshot | Both attach normally, no panel |
+| 18 | After rows 5, 9 and 13, open the extension popup | "leaks stopped" shows the saves; Card numbers went up for each, not for row 7 |
+| 19 | In the popup, turn off **Underline unsure findings**, then type the unsure password line | No amber underline; the card still gets a red one. Turn it back on. |
 
 **Files for rows 12-17:** `printf 'NAME=test\nCARD=4539 7877 8932 8790\n' > leak.env` and `printf 'hello\n' > clean.txt`.
 

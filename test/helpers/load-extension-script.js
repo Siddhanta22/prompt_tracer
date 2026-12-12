@@ -8,12 +8,24 @@ const ROOT = path.join(__dirname, '..', '..');
 
 function createFakeChrome() {
   const installedListeners = [];
+  const messageListeners = [];
   const store = new Map();
   return {
     installedListeners,
+    messageListeners,
     store,
+    // Delivers a message as Chrome would and resolves with the reply.
+    send(message, sender = { id: 'test-extension' }) {
+      return new Promise((resolve) => {
+        let async = false;
+        for (const fn of messageListeners) if (fn(message, sender, resolve) === true) async = true;
+        if (!async) resolve(undefined);
+      });
+    },
     runtime: {
+      id: 'test-extension',
       onInstalled: { addListener: (fn) => installedListeners.push(fn) },
+      onMessage: { addListener: (fn) => messageListeners.push(fn) },
     },
     storage: {
       local: {
