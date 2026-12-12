@@ -435,72 +435,13 @@
         }
 
         /* Settings */
-        .quick-setup {
-            background: var(--bg-subtle);
-            border: 1px solid var(--border);
-            border-radius: var(--radius-lg);
-            padding: 16px;
-            margin-bottom: 20px;
-        }
 
-        .quick-setup-title {
-            font-size: 13px;
-            font-weight: 600;
-            color: var(--text-primary);
-            margin-bottom: 8px;
-            display: flex;
-            align-items: center;
-            gap: 8px;
-        }
 
-        .api-key-section {
-            background: var(--bg);
-            border: 1px solid var(--border);
-            border-radius: var(--radius-md);
-            padding: 14px;
-            margin-top: 10px;
-        }
 
-        .api-key-input-wrapper {
-            display: flex;
-            gap: 8px;
-            margin-top: 10px;
-            align-items: center;
-        }
 
-        .api-key-input {
-            flex: 1;
-            padding: 8px 12px;
-            border: 1px solid var(--border);
-            border-radius: var(--radius-sm);
-            font-size: 12px;
-            font-family: 'SF Mono', Monaco, 'Courier New', monospace;
-            background: var(--bg);
-            color: var(--text-primary);
-            transition: border-color 0.15s;
-        }
 
-        .api-key-input:focus {
-            outline: none;
-            border-color: var(--accent);
-        }
 
-        .api-key-btn {
-            background: var(--accent);
-            color: white;
-            border: none;
-            border-radius: var(--radius-sm);
-            padding: 8px 14px;
-            font-size: 12px;
-            font-weight: 500;
-            cursor: pointer;
-            transition: background 0.15s;
-            white-space: nowrap;
-        }
 
-        .api-key-btn:hover {
-            background: var(--accent-hover);
-        }
 
         .settings-item {
             display: flex;
@@ -862,34 +803,6 @@
 
         <!-- Settings Tab -->
         <div class="tab-content" id="settings">
-            <!-- Quick Setup Section -->
-            <div class="quick-setup">
-                <div class="quick-setup-title">
-                    <svg class="icon" viewBox="0 0 24 24" fill="var(--accent)" stroke="none"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
-                    Quick setup
-                </div>
-                <div style="font-size: 12px; color: var(--text-secondary); line-height: 1.6;">
-                    Enable AI-powered optimization for better, context-aware prompt suggestions. Your API key is stored locally and never shared.
-                </div>
-                <div class="api-key-section">
-                    <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 8px;">
-                        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: var(--text-secondary);"><circle cx="7.5" cy="15.5" r="5.5"/><path d="M21 2l-9.6 9.6"/><path d="M15.5 7.5l3 3L22 7l-3-3"/></svg>
-                        <div style="flex: 1;">
-                            <div style="font-size: 13px; font-weight: 500; color: var(--text-primary); margin-bottom: 2px;">OpenAI API key</div>
-                            <div style="font-size: 11px; color: var(--text-secondary);">Get your key from <a href="https://platform.openai.com/api-keys" target="_blank" style="color: var(--accent-text); text-decoration: none; font-weight: 500;">OpenAI Platform</a></div>
-                        </div>
-                    </div>
-                    <div class="api-key-input-wrapper">
-                        <input type="password" id="openai-api-key" class="api-key-input" placeholder="sk-proj-..." autocomplete="off">
-                        <button id="save-api-key-btn" class="api-key-btn">Save key</button>
-                    </div>
-                    <div style="display: flex; align-items: center; gap: 8px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border);">
-                        <span id="api-status-indicator" style="font-size: 14px;">⚪</span>
-                        <span id="api-status-text" style="font-size: 12px; color: var(--text-secondary); font-weight: 500;">Checking status…</span>
-                    </div>
-                </div>
-            </div>
-
             <div class="section">
                 <div class="section-title">
                     <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
@@ -920,13 +833,6 @@
                     <div class="toggle-switch active" id="save-history-toggle"></div>
                 </div>
 
-                <div class="settings-item">
-                    <div class="settings-info">
-                        <div class="settings-title">Advanced optimization</div>
-                        <div class="settings-description">Use intelligent rules to optimize your prompts (privacy-safe)</div>
-                    </div>
-                    <div class="toggle-switch active" id="llm-optimization-toggle"></div>
-                </div>
             </div>
 
             <div class="about-section">

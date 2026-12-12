@@ -89,25 +89,6 @@ function setupEventListeners() {
     document.getElementById('auto-analysis-toggle').addEventListener('click', toggleSetting);
     document.getElementById('show-panel-toggle').addEventListener('click', toggleSetting);
     document.getElementById('save-history-toggle').addEventListener('click', toggleSetting);
-    document.getElementById('llm-optimization-toggle').addEventListener('click', toggleSetting);
-    
-    // API key input - save on Enter key
-    const apiKeyInput = document.getElementById('openai-api-key');
-    const saveApiKeyBtn = document.getElementById('save-api-key-btn');
-    
-    if (apiKeyInput) {
-        apiKeyInput.addEventListener('keypress', (e) => {
-            if (e.key === 'Enter') {
-                saveApiKey(e);
-            }
-        });
-        // Also save on blur (when user clicks away)
-        apiKeyInput.addEventListener('blur', saveApiKey);
-    }
-    
-    if (saveApiKeyBtn) {
-        saveApiKeyBtn.addEventListener('click', saveApiKey);
-    }
 }
 
 function loadData() {
@@ -284,80 +265,8 @@ function toggleSetting(event) {
     chrome.storage.local.set({ [settingName]: isActive });
 }
 
-function saveApiKey(event) {
-    const apiKeyInput = document.getElementById('openai-api-key');
-    const apiKey = apiKeyInput ? apiKeyInput.value : (event.target.value || '');
-    
-    if (!apiKey || apiKey.trim() === '') {
-        return;
-    }
-    
-    chrome.storage.local.set({ 'openai-api-key': apiKey.trim() });
-    
-    // Update button text temporarily
-    const saveBtn = document.getElementById('save-api-key-btn');
-    if (saveBtn) {
-        const originalText = saveBtn.textContent;
-        saveBtn.textContent = 'Saving...';
-        saveBtn.style.opacity = '0.7';
-        
-        setTimeout(() => {
-            saveBtn.textContent = originalText;
-            saveBtn.style.opacity = '1';
-        }, 1000);
-    }
-    
-    // Update API status
-    updateApiStatus(apiKey.trim());
-}
-
-function updateApiStatus(apiKey) {
-    const statusIndicator = document.getElementById('api-status-indicator');
-    const statusText = document.getElementById('api-status-text');
-    
-    if (!apiKey || apiKey.trim() === '') {
-        statusIndicator.textContent = '🆓';
-        statusIndicator.style.color = '#4caf50';
-        statusText.textContent = 'Using free optimization';
-        statusText.style.color = '#4caf50';
-        return;
-    }
-    
-    if (!apiKey.startsWith('sk-')) {
-        statusIndicator.textContent = '⚠️';
-        statusIndicator.style.color = '#ff9800';
-        statusText.textContent = 'Invalid format';
-        statusText.style.color = '#ff9800';
-        return;
-    }
-    
-    // Test API key by making a simple call
-    statusIndicator.textContent = '⏳';
-    statusIndicator.style.color = '#ff9800';
-    statusText.textContent = 'Testing premium...';
-    statusText.style.color = '#ff9800';
-    
-    // Send test message to background script
-    chrome.runtime.sendMessage({
-        action: 'testApiKey',
-        apiKey: apiKey
-    }, function(response) {
-        if (response && response.success) {
-            statusIndicator.textContent = '⭐';
-            statusIndicator.style.color = '#ff9800';
-            statusText.textContent = 'Premium active';
-            statusText.style.color = '#ff9800';
-        } else {
-            statusIndicator.textContent = '❌';
-            statusIndicator.style.color = '#f44336';
-            statusText.textContent = response?.error || 'Premium failed';
-            statusText.style.color = '#f44336';
-        }
-    });
-}
-
 // Load settings on startup
-chrome.storage.local.get(['auto-analysis', 'show-panel', 'save-history', 'llm-optimization', 'openai-api-key'], function(result) {
+chrome.storage.local.get(['auto-analysis', 'show-panel', 'save-history'], function(result) {
     if (result['auto-analysis'] !== undefined) {
         const toggle = document.getElementById('auto-analysis-toggle');
         if (result['auto-analysis']) toggle.classList.add('active');
@@ -376,16 +285,6 @@ chrome.storage.local.get(['auto-analysis', 'show-panel', 'save-history', 'llm-op
         else toggle.classList.remove('active');
     }
     
-    if (result['llm-optimization'] !== undefined) {
-        const toggle = document.getElementById('llm-optimization-toggle');
-        if (result['llm-optimization']) toggle.classList.add('active');
-        else toggle.classList.remove('active');
-    }
-    
-    if (result['openai-api-key']) {
-        document.getElementById('openai-api-key').value = result['openai-api-key'];
-        updateApiStatus(result['openai-api-key']);
-    }
 });
 
 // Setup tutorial button functionality

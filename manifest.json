@@ -15,8 +15,7 @@
     "https://chatgpt.com/*",
     "https://claude.ai/*",
     "https://grok.com/*",
-    "https://gemini.google.com/*",
-    "https://api.openai.com/*"
+    "https://gemini.google.com/*"
   ],
   "background": {
     "service_worker": "background.js"
