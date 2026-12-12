@@ -251,6 +251,13 @@ function escapeHTML(value) {
     .replace(/'/g, '&#39;');
 }
 
+// History limits. Prompts are stored once (no copy of the optimized
+// version) and long pastes are clipped, so the whole history stays well
+// under chrome.storage.local's 10 MB quota.
+const MAX_HISTORY_ENTRIES = 100;
+const MAX_HISTORY_BYTES = 2 * 1024 * 1024;
+const MAX_STORED_PROMPT_CHARS = 4000;
+
 const CORE_METRIC_KEYS = ['clarity', 'specificity', 'structure', 'context', 'intent', 'completeness'];
 
 function buildStoredMetrics(analysis) {
@@ -493,40 +500,63 @@ class PromptTracer {
   }
 
   setupEventListeners() {
-    // Listen for form submissions and button clicks
-    document.addEventListener('submit', this.handleSubmit.bind(this));
-    document.addEventListener('click', this.handleClick.bind(this));
-    
-    // Listen for keyboard events to detect when user is typing
-    document.addEventListener('keydown', this.handleKeydown.bind(this));
-    
-    // Setup keyboard shortcuts
+    // Capture phase: these run before the site's own handlers, so the
+    // composer still holds the text when we read it (the site clears it as
+    // part of sending).
+    document.addEventListener('keydown', (event) => this.handleSendKeydown(event), true);
+    document.addEventListener('click', (event) => this.handleSendClick(event), true);
+    document.addEventListener('submit', () => this.recordSentPrompt(), true);
+
     this.setupKeyboardShortcuts();
   }
 
-  handleSubmit(event) {
-    // Capture form submissions that might contain prompts
-    const form = event.target;
-    const textarea = form.querySelector('textarea');
-    if (textarea && textarea.value.trim()) {
-      this.capturePrompt(textarea.value.trim());
-    }
+  // History is a log of prompts that were actually SENT. It used to be
+  // written on every typing pause, which saved half-typed drafts (5 entries
+  // for one prompt typed with normal pauses) while missing the real send
+  // entirely when someone typed fast and hit Enter within the debounce.
+  handleSendKeydown(event) {
+    if (event.key !== 'Enter' || event.shiftKey || event.altKey) return;
+    // Enter that confirms an IME composition (Japanese, Chinese, Korean
+    // input) is not a send.
+    if (event.isComposing || event.keyCode === 229) return;
+    const composer = this.findComposer();
+    if (!composer || !(composer === event.target || composer.contains(event.target))) return;
+    this.recordSentPrompt();
   }
 
-  handleClick(event) {
-    // Capture button clicks that might send prompts
-    const button = event.target;
-    if (button.textContent.toLowerCase().includes('send') || 
-        button.textContent.toLowerCase().includes('submit')) {
-      this.findAndCapturePrompt();
-    }
+  handleSendClick(event) {
+    const button = event.target.closest && event.target.closest('button, [role="button"]');
+    if (!button || button.closest('#prompt-tracer-panel, #prompt-tracer-tutorial, .pt-modal-overlay, #prompt-tracer-button')) return;
+    const label = [
+      button.getAttribute('aria-label'),
+      button.getAttribute('data-testid'),
+      button.getAttribute('title'),
+      button.textContent
+    ].join(' ').toLowerCase();
+    if (/\bsend\b|send-button|\bsubmit\b/.test(label)) this.recordSentPrompt();
   }
 
-  handleKeydown(event) {
-    // Detect Ctrl+Enter or Cmd+Enter for sending messages
-    if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
-      setTimeout(() => this.findAndCapturePrompt(), 100);
-    }
+  recordSentPrompt() {
+    const text = this.getComposerText(this.findComposer()).trim();
+    if (text.length < 3) return;
+
+    // Enter + click + submit can all fire for one send.
+    const now = Date.now();
+    if (text === this.lastRecordedText && now - this.lastRecordedAt < 3000) return;
+    this.lastRecordedText = text;
+    this.lastRecordedAt = now;
+
+    const analysis = this.optimizer.analyzePrompt(text);
+    this.storePromptData({
+      id: now.toString(36) + Math.random().toString(36).slice(2),
+      prompt: text.length > MAX_STORED_PROMPT_CHARS ? text.slice(0, MAX_STORED_PROMPT_CHARS) : text,
+      promptLength: text.length,
+      truncated: text.length > MAX_STORED_PROMPT_CHARS,
+      platform: this.platform,
+      timestamp: new Date(now).toISOString(),
+      metrics: buildStoredMetrics(analysis),
+      usedSuggestion: !!this.lastInsertedSuggestion && this.lastInsertedSuggestion.trim() === text
+    });
   }
 
   setupKeyboardShortcuts() {
@@ -821,7 +851,6 @@ class PromptTracer {
     this.checkApiKeyStatus().then(hasApiKey => {
       if (!hasApiKey || !this.settings.llmOptimization) {
         // No API key - already showing rule-based, done
-        this.storePromptData(promptData);
         return;
       }
 
@@ -829,7 +858,6 @@ class PromptTracer {
       // Check if extension context is valid first
       if (!chrome || !chrome.runtime || !chrome.runtime.sendMessage) {
         console.warn('Extension context invalidated - using rule-based optimization');
-        this.storePromptData(promptData);
         return; // Already showing rule-based, no need to update
       }
 
@@ -845,8 +873,6 @@ class PromptTracer {
           console.log('Original:', promptText);
           console.log('Rule-based:', immediateOptimization);
           console.log('AI optimized:', optimizedPrompt);
-
-          this.storePromptData(promptData);
 
           if (generation !== this.analysisGeneration) {
             console.log('Discarding stale AI optimization — input has changed since this request started');
@@ -871,47 +897,37 @@ class PromptTracer {
         .catch(error => {
           console.log('AI optimization failed or timed out, keeping rule-based:', error.message);
           // Keep the rule-based optimization that's already showing
-          this.storePromptData(promptData);
         });
     }).catch(error => {
       console.log('Error checking API key status, using rule-based:', error);
       // Already showing rule-based, just store the data
-      this.storePromptData(promptData);
     });
   }
 
-  storePromptData(promptData) {
+  storePromptData(entry) {
     if (!this.settings.saveHistory) return;
+    if (!chrome?.storage?.local) return; // extension reloaded under this page
 
-    try {
-      if (!chrome || !chrome.storage || !chrome.storage.local) {
-        console.warn('Extension context invalidated - cannot store prompt');
+    chrome.storage.local.get(['promptHistory'], (result) => {
+      if (chrome.runtime.lastError) {
+        console.warn('Prompt Tracer: could not read history:', chrome.runtime.lastError.message);
         return;
       }
-      
-    chrome.storage.local.get(['promptHistory'], (result) => {
-        try {
-          if (chrome.runtime && chrome.runtime.lastError) {
-            console.warn('Extension context invalidated:', chrome.runtime.lastError.message);
-            return;
-          }
-          
       const history = result.promptHistory || [];
-      history.push(promptData);
-      
-      // Keep only last 100 prompts
-      if (history.length > 100) {
-        history.splice(0, history.length - 100);
-      }
-      
-      chrome.storage.local.set({ promptHistory: history });
-        } catch (error) {
-          console.error('Error storing prompt:', error);
+      history.push(entry);
+
+      // Bound by count AND size. chrome.storage.local has a 10 MB quota;
+      // pasted documents used to fill it after ~44 prompts, after which
+      // every write failed silently.
+      if (history.length > MAX_HISTORY_ENTRIES) history.splice(0, history.length - MAX_HISTORY_ENTRIES);
+      while (history.length > 1 && JSON.stringify(history).length > MAX_HISTORY_BYTES) history.shift();
+
+      chrome.storage.local.set({ promptHistory: history }, () => {
+        if (chrome.runtime.lastError) {
+          console.warn('Prompt Tracer: could not save history:', chrome.runtime.lastError.message);
         }
+      });
     });
-    } catch (error) {
-      console.error('Extension context error:', error);
-    }
   }
 
   async showAnalysis(promptData, analysis, llmOptimizedPrompt = null, generation = this.analysisGeneration) {
