@@ -56,6 +56,7 @@ async function worker(context) {
 }
 const storage = async (context) => (await worker(context)).evaluate(() => chrome.storage.local.get(null));
 const clearStorage = async (context) => (await worker(context)).evaluate(() => chrome.storage.local.clear());
+const setStorage = async (context, items) => (await worker(context)).evaluate((v) => chrome.storage.local.set(v), items);
 const extensionId = async (context) => new URL((await worker(context)).url()).host;
 
-module.exports = { launch, open, sent, received, storage, clearStorage, extensionId, SITES };
+module.exports = { launch, open, sent, received, storage, clearStorage, setStorage, extensionId, SITES };

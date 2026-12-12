@@ -44,7 +44,8 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
   if (message?.type === 'saved') task = () => addSaves(message.counts);
   else if (message?.type === 'resetSaved') task = () => chrome.storage.local.set({ saved: { ...ZERO } });
   else return false;
-  queue = queue.then(task).catch(() => {});
-  queue.then(() => reply({ ok: true }));
+  const done = queue.then(task);
+  queue = done.catch(() => {});
+  done.then(() => reply({ ok: true }), () => reply({ ok: false }));
   return true;
 });

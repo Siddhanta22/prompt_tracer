@@ -54,3 +54,13 @@ test('only counts are stored: unknown kinds, odd numbers and other senders are i
   assert.deepEqual(totals(chrome), { ...ZERO, secret: 1 });
   assert.deepEqual([...chrome.store.keys()], ['saved']);
 });
+
+test('a failed update replies not ok, and later updates still run', async () => {
+  const { chrome } = loadExtensionScript('background.js');
+  const set = chrome.storage.local.set;
+  chrome.storage.local.set = async () => { throw new Error('quota'); };
+  assert.equal((await chrome.send({ type: 'resetSaved' })).ok, false);
+  chrome.storage.local.set = set;
+  assert.equal((await chrome.send({ type: 'saved', counts: { card: 1 } })).ok, true);
+  assert.deepEqual(totals(chrome), { ...ZERO, card: 1 });
+});

@@ -24,7 +24,7 @@ If an attached file would clearly leak something, the file is held before the si
 
 **What it stores.** Two things, in the extension's local storage on your device:
 
-- **Four counts of leaks stopped**, one each for secrets, card numbers, IBANs and Social Security numbers, shown in the popup as "14 leaks stopped". A count goes up only when something didn't go out: you chose Redact & send or Attach redacted copy, removed the file, or edited the item out before sending. **Reset totals** in the popup sets them back to 0.
+- **Four counts of leaks stopped**, one each for secrets, card numbers, IBANs and Social Security numbers, shown in the popup as "14 leaks stopped". A count goes up when you keep something out: you choose Redact & send or Attach redacted copy, remove the file, or edit the item out and the message is sent without it. Send anyway and Attach anyway never count. **Reset totals** in the popup sets them back to 0.
 - **Your setting** for "Underline unsure findings".
 
 Nothing else: not your text, not your files, not what was found, not which site or when.

@@ -65,8 +65,11 @@ const askReset = (asking) => {
 $('reset').addEventListener('click', () => askReset(true));
 $('reset-no').addEventListener('click', () => askReset(false));
 $('reset-yes').addEventListener('click', async () => {
-  await chrome.runtime.sendMessage({ type: 'resetSaved' });
+  const reply = await chrome.runtime.sendMessage({ type: 'resetSaved' }).catch(() => null);
   $('confirm').hidden = true;
+  // Not reset (storage failed): offer it again.
+  if (!reply?.ok) $('reset').hidden = false;
+  $('underline').focus(); // the confirm row that had focus is gone
 });
 
 $('underline').addEventListener('click', () => {

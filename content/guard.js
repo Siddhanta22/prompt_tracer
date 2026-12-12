@@ -16,24 +16,33 @@
   // approval lasts a moment after its first use instead of ending at once.
   let approved = null; // { text, until }
 
-  // Values the user chose to Edit out: { composer, keys: Map(key -> kind) }.
-  // In memory only. Each one counts as saved if it is gone from the message
-  // when it is finally sent.
-  let edited = null;
+  // Values a stopped send held back, Map(key -> kind), for this tab. In
+  // memory only. Each counts as saved if it is gone from the message when
+  // a send finally goes through.
+  const stopped = new Map();
+  let settling = false;
 
-  // A send is going ahead: count what was stopped earlier (or just redacted)
-  // and is not in the message now.
+  // A send is going ahead. What was stopped earlier, or just redacted, and
+  // is not in the message now counts as saved, once the send goes through:
+  // sites clear the box when they send. If the box still holds the same
+  // text a moment later, the site didn't send (it was busy, or the Enter
+  // picked a suggestion), so nothing is counted yet.
   function settle(composer, findings, redacted = new Map()) {
-    const saved = new Map(redacted);
-    if (edited?.composer === composer) for (const [k, v] of edited.keys) saved.set(k, v);
-    edited = null;
-    for (const f of findings) saved.delete(PT.redaction.keyOf(f));
-    PT.saves.record(saved);
-  }
-
-  function rememberEdited(composer, keys) {
-    if (edited?.composer !== composer) edited = { composer, keys: new Map() };
-    for (const [k, v] of keys) edited.keys.set(k, v);
+    for (const [k, v] of redacted) stopped.set(k, v);
+    if (!stopped.size || settling) return;
+    const text = PT.editor.read(composer).text;
+    const going = new Set(findings.map((f) => PT.redaction.keyOf(f)));
+    settling = true;
+    setTimeout(() => {
+      settling = false;
+      const now = PT.editor.find();
+      if (now && PT.editor.read(now).text === text) return;
+      // Sent. What went out is no longer held back; the rest was saved.
+      const saved = new Map();
+      for (const [k, v] of stopped) if (!going.has(k)) saved.set(k, v);
+      stopped.clear();
+      PT.saves.record(saved);
+    }, 1000);
   }
 
   function check(composer) {
@@ -64,11 +73,11 @@
   // counting up instead of reusing a tag already in the text.
   function stop(composer, trigger, text, sure, error, tags = new Map()) {
     PT.redaction.extendTags(tags, sure);
+    for (const [k, v] of PT.saves.keysOf(sure)) stopped.set(k, v);
     const n = sure.length;
     const uniqueTags = [...new Set(sure.map((f) => tags.get(PT.redaction.keyOf(f))))];
     const edit = () => {
       PT.panel.hide();
-      rememberEdited(composer, PT.saves.keysOf(sure));
       const { model, sure: now } = check(composer);
       if (now.length) PT.editor.select(composer, model, now[0].start, now[0].end);
       else composer.focus();
@@ -115,7 +124,6 @@
     await frames(2); // let the site's editor and state catch up
     const after = check(composer);
     if (after.sure.length) {
-      rememberEdited(composer, redacted); // what was replaced counts if the message goes out without it
       stop(composer, trigger, after.model.text, after.sure, "Couldn't redact automatically in this box. Edit the message, or send it anyway.", tags);
       return;
     }

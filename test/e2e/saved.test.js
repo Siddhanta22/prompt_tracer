@@ -1,6 +1,6 @@
 const { test, before, after, beforeEach } = require('node:test');
 const assert = require('node:assert/strict');
-const { launch, open, sent, received, storage, clearStorage, extensionId } = require('./harness');
+const { launch, open, sent, received, storage, clearStorage, setStorage, extensionId } = require('./harness');
 const { rng, providerSamples } = require('../helpers/fake-secrets');
 
 const KEY = providerSamples(rng(51)).find(([l]) => l === 'OPENAI_KEY')[1];
@@ -49,6 +49,44 @@ test('Edit counts a value only once it is gone at the next send; Send anyway cou
   await page.close();
 });
 
+test('deleting the value by typing, without pressing Edit, counts too', async () => {
+  const page = await open(context, 'https://chatgpt.com/', 'textarea');
+  await typeAndEnter(page, `card ${CARD}`);
+  await panel(page).getByRole('dialog').waitFor();
+  await page.locator('#composer').fill('no card after all');
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => window.__sent.length === 1);
+  assert.deepEqual(await waitForSaved({ card: 1 }), { secret: 0, card: 1, iban: 0, ssn: 0 });
+  await page.close();
+});
+
+test('an Enter the site ignores counts nothing yet; the real send does', async () => {
+  const page = await open(context, 'https://chatgpt.com/', 'textarea');
+  await typeAndEnter(page, `card ${CARD}`);
+  await panel(page).getByRole('button', { name: /^Edit/ }).click();
+  await page.locator('#composer').fill('no card');
+  await page.evaluate(() => { window.__busy = true; });
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(1600);
+  assert.equal(await saved(), undefined, 'the site did not send');
+  await page.evaluate(() => { window.__busy = false; });
+  await page.keyboard.press('Enter');
+  assert.deepEqual(await waitForSaved({ card: 1 }), { secret: 0, card: 1, iban: 0, ssn: 0 });
+  await page.close();
+});
+
+test('a value sent anyway is never counted later, even when the next message leaves it out', async () => {
+  const page = await open(context, 'https://chatgpt.com/', 'textarea');
+  await typeAndEnter(page, `card ${CARD}`);
+  await panel(page).getByRole('button', { name: /Send anyway/ }).click();
+  await page.waitForFunction(() => window.__sent.length === 1);
+  await page.waitForTimeout(1200);
+  await typeAndEnter(page, 'thanks');
+  await page.waitForTimeout(1300);
+  assert.equal(await saved(), undefined);
+  await page.close();
+});
+
 test('a clean send counts nothing', async () => {
   const page = await open(context, 'https://chatgpt.com/', 'textarea');
   await typeAndEnter(page, 'hello');
@@ -78,8 +116,7 @@ async function openPopup() {
 }
 
 test('the popup shows the totals, and Reset asks once, then sets them to 0', async () => {
-  const sw = context.serviceWorkers()[0];
-  await sw.evaluate(() => chrome.storage.local.set({ saved: { secret: 9, card: 3, iban: 1, ssn: 1 } }));
+  await setStorage(context, { saved: { secret: 9, card: 3, iban: 1, ssn: 1 } });
   const page = await openPopup();
   await page.waitForFunction(() => document.getElementById('total').textContent === '14');
   assert.equal(await page.locator('[data-kind="secret"] .count').textContent(), '9');
@@ -119,6 +156,7 @@ test('turning off "Underline unsure findings" removes amber underlines at once; 
   const toggle = page.getByRole('switch', { name: /Underline unsure findings/ });
   assert.equal(await toggle.getAttribute('aria-checked'), 'true', 'on by default');
   await toggle.click();
+  for (let i = 0; i < 40 && (await storage(context)).underlineUnsure !== false; i++) await page.waitForTimeout(50);
   assert.equal((await storage(context)).underlineUnsure, false);
   await chat.waitForFunction(() => !CSS.highlights.get('prompt-tracer-unsure')?.size, null, { timeout: 2000 });
   assert.deepEqual(await marks(), [1, 0]);
