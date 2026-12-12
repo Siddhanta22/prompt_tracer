@@ -194,3 +194,18 @@ test('typing outside the message box does not close the panel', async () => {
   assert.equal(await panel(page).count(), 1);
   await page.close();
 });
+
+test('the panel closes when the message changes, even if the editor fires no input event', async () => {
+  for (const editor of EDITORS) {
+    const page = await open(context, 'https://chatgpt.com/', editor);
+    await typeAndEnter(page, `my key is ${KEY}`);
+    await panel(page).getByRole('dialog').waitFor();
+    // Like ProseMirror's Select All + Delete: the text changes, no input event.
+    await page.evaluate((kind) => {
+      const box = document.getElementById('composer');
+      if (kind === 'textarea') box.value = ''; else box.replaceChildren();
+    }, editor);
+    await assert.doesNotReject(panel(page).waitFor({ state: 'detached', timeout: 1500 }), editor);
+    await page.close();
+  }
+});

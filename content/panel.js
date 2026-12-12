@@ -89,6 +89,7 @@ kbd { font: 500 11px Inter, system-ui, sans-serif; border-radius: 4px; padding: 
    * owner: 'send' or 'attach', so each part only closes its own panel.
    * waits: if another panel opens over this one, this one comes back when
    * that one closes (held files must not be dropped silently).
+   * onClose: called whenever this panel goes away, however it closes.
    */
   function show(opts) {
     if (current?.waits) waiting.push(current);
@@ -196,6 +197,7 @@ kbd { font: 500 11px Inter, system-ui, sans-serif; border-radius: 4px; padding: 
   }
 
   function close() {
+    current?.onClose?.();
     current = null;
     cleanup?.();
     cleanup = null;

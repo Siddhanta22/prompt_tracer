@@ -82,9 +82,19 @@
       if (now.length) PT.editor.select(composer, model, now[0].start, now[0].end);
       else composer.focus();
     };
+    // The panel is about this text. If the message changes, however the
+    // site's editor changes it (some edits fire no input event), the panel
+    // no longer applies and a "Send anyway" approval ends.
+    const watch = setInterval(() => {
+      if (!composer.isConnected || PT.editor.read(composer).text !== text) {
+        approved = null;
+        PT.panel.hide('send');
+      }
+    }, 250);
     PT.panel.show({
       owner: 'send',
       anchor: composer,
+      onClose: () => clearInterval(watch),
       title: `Send stopped: ${n === 1 ? '1 thing' : `${n} things`} here shouldn't leave your browser`,
       items: sure.map((f) => ({ name: PT.describe.name(f.label), preview: PT.describe.preview(f), where: `line ${PT.describe.lineOf(text, f.start)}` })),
       note: ['Redact & send sends ', ...PT.panel.tagList(uniqueTags), ' in their place. The AI can still follow your message.'],
