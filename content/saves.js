@@ -10,8 +10,12 @@
   const keysOf = (findings) => new Map(findings.map((f) => [PT.redaction.keyOf(f), f.kind]));
 
   // saved: Map(value key -> kind).
+  // On the welcome page (the extension's own page) the check runs for real
+  // but nothing is counted.
+  const demo = typeof location === 'object' && location.protocol === 'chrome-extension:';
+
   function record(saved) {
-    if (!saved.size) return;
+    if (!saved.size || demo) return;
     const counts = {};
     for (const kind of saved.values()) counts[kind] = (counts[kind] || 0) + 1;
     try {

@@ -55,7 +55,7 @@ test('Redact & send sends the message with tags in place of the key', async () =
   for (const editor of EDITORS) {
     const page = await open(context, 'https://chatgpt.com/', editor);
     await typeAndEnter(page, `my key is ${KEY} and again ${KEY} why 401?`);
-    await panel(page).getByRole('button', { name: /Redact & send/ }).click();
+    await panel(page).getByRole('button', { name: /Redact all & send/ }).click();
     await page.waitForFunction(() => window.__sent.length === 1, null, { timeout: 3000 });
     assert.deepEqual(await sent(page), ['my key is [OPENAI_KEY_1] and again [OPENAI_KEY_1] why 401?'], editor);
     assert.equal(await panel(page).count(), 0, editor);
@@ -87,14 +87,39 @@ test('Edit (or Esc) returns to the box with the key selected and sends nothing',
   }
 });
 
-test('Send anyway sends this message as written; the next one is checked again', async () => {
+test('Send anyway sends as written and this tab stops asking about that value; Ask again undoes it', async () => {
+  const OTHER = providerSamples(rng(22)).find(([l]) => l === 'OPENAI_KEY')[1];
   const page = await open(context, 'https://chat.deepseek.com/');
   await typeAndEnter(page, `first ${KEY}`);
   await panel(page).getByRole('button', { name: 'Send anyway' }).click();
   await page.waitForFunction(() => window.__sent.length === 1, null, { timeout: 3000 });
   assert.deepEqual(await sent(page), [`first ${KEY}`]);
-  await typeAndEnter(page, `first ${KEY}`);
+  const toast = page.locator('prompt-tracer-toast');
+  assert.equal(await toast.getByRole('status').textContent(), "Sent as written. Won't ask about it again in this tab.Ask again");
+
+  await typeAndEnter(page, `again ${KEY}`);
+  await page.waitForFunction(() => window.__sent.length === 2, null, { timeout: 3000 });
+  assert.equal(await panel(page).count(), 0, 'the same value is not asked about again');
+
+  await typeAndEnter(page, `other ${OTHER}`);
   await panel(page).getByRole('dialog').waitFor({ timeout: 2000 });
+  await page.keyboard.press('Escape');
+
+  const fresh = await open(context, 'https://chat.deepseek.com/');
+  await typeAndEnter(fresh, `first ${KEY}`);
+  await assert.doesNotReject(panel(fresh).getByRole('dialog').waitFor({ timeout: 2000 }), 'another tab still asks');
+  await fresh.close();
+  await page.close();
+});
+
+test('Ask again in the confirmation makes the tab check the value again', async () => {
+  const page = await open(context, 'https://chat.deepseek.com/');
+  await typeAndEnter(page, `first ${KEY}`);
+  await panel(page).getByRole('button', { name: 'Send anyway' }).click();
+  await page.waitForFunction(() => window.__sent.length === 1, null, { timeout: 3000 });
+  await page.locator('prompt-tracer-toast').getByRole('button', { name: 'Ask again' }).click();
+  await typeAndEnter(page, `again ${KEY}`);
+  await assert.doesNotReject(panel(page).getByRole('dialog').waitFor({ timeout: 2000 }));
   assert.equal((await sent(page)).length, 1);
   await page.close();
 });
@@ -106,7 +131,7 @@ test('the send button is caught too, and Redact & send presses it again', async 
   await page.locator('#send').click();
   await panel(page).getByRole('dialog').waitFor({ timeout: 2000 });
   assert.deepEqual(await sent(page), []);
-  await panel(page).getByRole('button', { name: /Redact & send/ }).click();
+  await panel(page).getByRole('button', { name: /Redact all & send/ }).click();
   await page.waitForFunction(() => window.__sent.length === 1, null, { timeout: 3000 });
   assert.deepEqual(await sent(page), ['ssn [SSN_1] for the form']);
   await page.close();
@@ -149,7 +174,7 @@ test('redaction in a multi-line rich-text message keeps the other lines intact',
   await page.keyboard.press('Shift+Enter');
   await page.keyboard.type('card 4539 7877 8932 8790 and done');
   await page.keyboard.press('Enter');
-  await panel(page).getByRole('button', { name: /Redact & send/ }).click();
+  await panel(page).getByRole('button', { name: /Redact all & send/ }).click();
   await page.waitForFunction(() => window.__sent.length === 1, null, { timeout: 3000 });
   assert.deepEqual(await sent(page), ['first line\nclient = OpenAI(api_key="[OPENAI_KEY_1]")\ncard [CARD_NUMBER_1] and done']);
   await page.close();
@@ -206,6 +231,82 @@ test('the panel closes when the message changes, even if the editor fires no inp
       if (kind === 'textarea') box.value = ''; else box.replaceChildren();
     }, editor);
     await assert.doesNotReject(panel(page).waitFor({ state: 'detached', timeout: 1500 }), editor);
+    await page.close();
+  }
+});
+
+const box = (page) => page.locator('#composer').evaluate((el) => (el.tagName === 'TEXTAREA' ? el.value : el.innerText));
+const heading = (page) => panel(page).getByRole('heading').textContent();
+const PASSWORD_LINE = 'DB_PASSWORD="Summer2024!x"';
+
+test('Redact all & send also redacts a possible password the panel lists', async () => {
+  for (const editor of EDITORS) {
+    const page = await open(context, 'https://chatgpt.com/', editor);
+    await typeAndEnter(page, `key ${KEY} and ${PASSWORD_LINE}`);
+    await panel(page).getByRole('dialog').waitFor();
+    assert.equal(await heading(page), 'Not sent: 1 secret and 1 possible password', editor);
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(() => window.__sent.length === 1, null, { timeout: 3000 });
+    assert.deepEqual(await sent(page), ['key [OPENAI_KEY_1] and DB_PASSWORD="[PASSWORD_1]"'], editor);
+    await page.close();
+  }
+});
+
+test('a row\'s Redact changes the message at once and the panel stays; Undo puts the value back', async () => {
+  for (const editor of EDITORS) {
+    const page = await open(context, 'https://claude.ai/', editor);
+    await typeAndEnter(page, `key ${KEY} card 4539 7877 8932 8790`);
+    await panel(page).getByRole('button', { name: 'Redact OpenAI key' }).click();
+    await page.waitForFunction(() => /\[OPENAI_KEY_1\]/.test(document.getElementById('composer').value ?? document.getElementById('composer').innerText));
+    assert.equal(await box(page), 'key [OPENAI_KEY_1] card 4539 7877 8932 8790', editor);
+    await page.waitForTimeout(400); // past the panel's check for outside edits
+    assert.equal(await heading(page), '1 of 2 redacted', editor);
+    assert.deepEqual(await sent(page), [], editor);
+
+    await panel(page).getByRole('button', { name: 'Undo OpenAI key' }).click();
+    await page.waitForFunction((k) => (document.getElementById('composer').value ?? document.getElementById('composer').innerText).includes(k), KEY);
+    assert.equal(await box(page), `key ${KEY} card 4539 7877 8932 8790`, editor);
+    await page.waitForTimeout(400);
+    assert.equal(await heading(page), 'Not sent: 2 secrets', editor);
+    await page.close();
+  }
+});
+
+test('once every row is redacted the main button is Send, and it sends the message as it now is', async () => {
+  const page = await open(context, 'https://grok.com/');
+  await typeAndEnter(page, `key ${KEY} again ${KEY}`);
+  await panel(page).getByRole('button', { name: 'Redact OpenAI key' }).click();
+  await panel(page).getByRole('button', { name: /^Send/ }).waitFor();
+  assert.equal(await heading(page), 'Redacted');
+  assert.equal(await panel(page).getByRole('button', { name: 'Send anyway' }).count(), 0);
+  await panel(page).getByRole('button', { name: /^Send/ }).click();
+  await page.waitForFunction(() => window.__sent.length === 1, null, { timeout: 3000 });
+  assert.deepEqual(await sent(page), ['key [OPENAI_KEY_1] again [OPENAI_KEY_1]']);
+  await page.close();
+});
+
+test('a value that appears twice is one row naming both lines', async () => {
+  const page = await open(context, 'https://claude.ai/', 'textarea');
+  await page.locator('#composer').click();
+  await page.keyboard.type(`a ${KEY}`);
+  await page.keyboard.press('Shift+Enter');
+  await page.keyboard.type(`b ${KEY}`);
+  await page.keyboard.press('Enter');
+  await panel(page).getByRole('dialog').waitFor();
+  const rows = await panel(page).getByRole('listitem').allTextContents();
+  assert.equal(rows.length, 1);
+  assert.match(rows[0], /OpenAI key.*lines 1, 2/);
+  await page.close();
+});
+
+test('the panel follows the chat site\'s theme, not the computer\'s', async () => {
+  for (const [bg, scheme, want] of [['#212121', 'light', 'dark'], ['#ffffff', 'dark', 'light'], ['oklch(0.21 0.01 285)', 'light', 'dark']]) {
+    const page = await open(context, 'https://chatgpt.com/');
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.evaluate((c) => { document.body.style.background = c; }, bg);
+    await typeAndEnter(page, `key ${KEY}`);
+    await panel(page).getByRole('dialog').waitFor();
+    assert.equal(await panel(page).getAttribute('data-theme'), want, `${bg} site on a ${scheme} computer`);
     await page.close();
   }
 });

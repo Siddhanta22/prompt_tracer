@@ -62,3 +62,39 @@ test('textarea overlay sits exactly over the text and lets clicks through', asyn
   assert.equal(geo.pe, 'none');
   await page.close();
 });
+
+for (const editor of ['contenteditable', 'textarea']) {
+  test(`${editor}: pointing at an amber underline explains it won't stop the send`, async () => {
+    const page = await open(context, 'https://chatgpt.com/', editor);
+    await page.locator('#composer').click();
+    await page.keyboard.type('DB_PASSWORD="Summer2024!x"');
+    await settle(page);
+    const at = await page.evaluate(() => {
+      const h = CSS.highlights.get('prompt-tracer-unsure');
+      const target = h ? [...h][0] : document.querySelector('prompt-tracer-overlay').shadowRoot.querySelector('mark.unsure');
+      const r = target.getClientRects()[0];
+      return [r.left + r.width / 2, r.top + r.height / 2];
+    });
+    await page.mouse.move(...at);
+    const tip = page.locator('prompt-tracer-tip').getByRole('tooltip');
+    await tip.waitFor({ timeout: 2000 });
+    assert.equal(await tip.textContent(), "Possible passwordIt won't stop your send. Check it before you press Enter.");
+    await page.mouse.move(5, 5);
+    await assert.doesNotReject(page.locator('prompt-tracer-tip').waitFor({ state: 'detached', timeout: 2000 }));
+    await page.close();
+  });
+}
+
+test('a value sent anyway loses its underline in that tab', async () => {
+  const page = await open(context, 'https://chatgpt.com/', 'contenteditable');
+  await page.locator('#composer').click();
+  await page.keyboard.type(`token ${KEY}`);
+  await page.keyboard.press('Enter');
+  await page.locator('prompt-tracer-panel').getByRole('button', { name: 'Send anyway' }).click();
+  await page.waitForFunction(() => window.__sent.length === 1, null, { timeout: 3000 });
+  await page.locator('#composer').click();
+  await page.keyboard.type(`token ${KEY}`);
+  await settle(page);
+  assert.deepEqual(await underlined(page), { sure: [], unsure: [] });
+  await page.close();
+});
