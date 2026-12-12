@@ -275,36 +275,6 @@ chrome.storage.local.get(['auto-analysis', 'show-panel', 'save-history'], functi
     
 });
 
-// Setup tutorial button functionality
-function setupTutorialButton() {
-    const tutorialBtn = document.getElementById('start-tutorial');
-    if (tutorialBtn) {
-        tutorialBtn.addEventListener('click', function() {
-            // Send message to content script to start tutorial
-            chrome.tabs.query({active: true, currentWindow: true}, function(tabs) {
-                chrome.tabs.sendMessage(tabs[0].id, {
-                    action: 'startTutorial'
-                });
-            });
-            
-            // Close popup
-            window.close();
-        });
-        
-        // Add hover effect
-        tutorialBtn.addEventListener('mouseenter', function() {
-            this.style.transform = 'translateY(-1px)';
-        });
-        
-        tutorialBtn.addEventListener('mouseleave', function() {
-            this.style.transform = 'translateY(0)';
-        });
-    }
-}
-
-// Initialize tutorial button
-setupTutorialButton(); 
-
 // Enhanced Analytics Functions
 function updateAnalytics(history) {
     if (!history || history.length === 0) {

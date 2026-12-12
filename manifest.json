@@ -20,19 +20,6 @@
   "background": {
     "service_worker": "background.js"
   },
-  "content_scripts": [
-    {
-      "matches": [
-        "https://chat.openai.com/*",
-        "https://chatgpt.com/*",
-        "https://claude.ai/*",
-        "https://grok.com/*",
-        "https://gemini.google.com/*"
-      ],
-      "js": ["interactive-tutorial.js"],
-      "run_at": "document_end"
-    }
-  ],
   "action": {
     "default_popup": "popup.html",
     "default_title": "Prompt Tracer - AI Prompt Optimizer",
