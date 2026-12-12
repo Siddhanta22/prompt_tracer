@@ -857,7 +857,9 @@ class PromptTracer {
     // right after an automatic capture is honored immediately instead of
     // silently doing nothing for up to a second.
     if (!promptText || promptText.trim().length < 3) return;
-    if (!this.settings.autoAnalysis) return;
+    // No autoAnalysis check here: that setting is about analyzing while
+    // typing (monitorInputField enforces it). The floating button and
+    // Ctrl+Shift+P are explicit requests and must still work with it off.
 
     console.log('Prompt Tracer: Capturing prompt:', promptText.substring(0, 50) + '...');
 
