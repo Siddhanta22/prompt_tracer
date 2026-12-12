@@ -1,8 +1,8 @@
 # Prompt Tracer
 
-**A leak check for AI chats.** Prompt Tracer will warn you before you send API keys, passwords or personal data to ChatGPT, Claude, Grok or Gemini, with every check running on your own device.
+**A leak check for AI chats.** Prompt Tracer warns you before you send API keys, passwords or personal data to ChatGPT, Claude, Gemini, Grok, DeepSeek, Copilot, Perplexity or Le Chat, with every check running on your own device.
 
-> **Status: being rebuilt.** Version 2.0.0 is a placeholder. The leak check is not here yet: the extension runs on no website and does nothing beyond showing its popup.
+> **Status: 2.1.0.** Messages are checked while you type and before they're sent. If something would clearly leak, the send is stopped and you choose: **Redact & send**, **Edit**, or **Send anyway**. Not yet: attached files, and the "saved you" totals in the popup.
 
 ## Why it changed
 
@@ -17,8 +17,8 @@ A leak check solves a problem the AI can't: once a secret is sent, it's too late
 ## Privacy rules
 
 1. **Detection on the device only.** Text is checked inside the browser tab, never sent anywhere to be checked.
-2. **No prompt text stored.** At most, counts of what was caught.
-3. **No network access.** The extension's only permission is `storage`.
+2. **No message text stored.** At most, counts of what was caught. Version 2.1.0 stores nothing at all.
+3. **No network requests.** Site access is used only to read and change the message box on the eight chat sites.
 
 Updating from 1.x deletes everything 1.x stored, including prompt history and any saved OpenAI API key. See [PRIVACY_POLICY.md](PRIVACY_POLICY.md).
 
@@ -34,8 +34,10 @@ To build a Chrome Web Store upload ZIP: `scripts/package-store.sh`.
 
 The engine in [`engine/`](engine/) is plain JavaScript with no page access, so it is tested on its own. For each rule it runs: keyword prefilter, pattern match, randomness and placeholder checks, a skip list of published test values (Stripe test cards, AWS's example key, example IBANs and SSNs), then checksums (GitHub's CRC32, Luhn, IBAN mod-97, SSN rules).
 
-- **Sure** findings (a key with a provider prefix, a checksum-valid number) will stop the send.
-- **Unsure** findings (generic `password = ...` or `api_key = ...` assignments) will only be underlined.
+- **Sure** findings (a key with a provider prefix, a checksum-valid number) get a red underline and stop the send.
+- **Unsure** findings (generic `password = ...` or `api_key = ...` assignments) get an amber underline only.
+
+On the page, [`content/`](content/) finds the message box, underlines findings ([CSS Custom Highlight API](https://developer.mozilla.org/en-US/docs/Web/API/CSS_Custom_Highlight_API), or an overlay for plain text boxes), catches the send in the capture phase (Enter outside IME composition, the send button, form submit), and shows the stop panel. Redaction goes through the editor (`execCommand('insertText')`), so the site sees a normal edit and Undo works.
 
 Provider rules are adapted from Betterleaks and gitleaks (see [NOTICE](NOTICE)). Measured quality: [docs/quality-report.md](docs/quality-report.md).
 
@@ -44,26 +46,16 @@ Provider rules are adapted from Betterleaks and gitleaks (see [NOTICE](NOTICE)).
 Tests use Node's built-in test runner (Node 22 or later) and need no install:
 
 ```bash
-npm test          # unit tests and the quality targets
+npx playwright install chromium   # once, for the browser tests
+npm test          # unit tests, quality targets, browser tests
 npm run quality   # regenerate docs/quality-report.md
 ```
 
 They also run on every pull request.
 
-## Rebuild notes
+## Checking the real sites
 
-The 1.x page script was removed in 2.0.0, but these fixes to it are worth reusing when the leak check needs the same plumbing. Find them in the history by subject:
-
-| Commit | What it solved |
-|---|---|
-| `Read the prompt box the user is actually typing in` | Finding the right editor when the page has several (e.g. editing an earlier message) |
-| `Record history when a prompt is sent, not on typing pauses` | Detecting a send (Enter outside IME composition, send button, form submit) before the site clears the box |
-| `Insert suggestions through the editor so they keep line breaks and undo` | Replacing the prompt text via `execCommand('insertText')` so rich-text editors see it and Undo works |
-| `Escape prompt and AI text before rendering it as HTML` | Never rendering user text as markup on the host page |
-
-```bash
-git log --all --format='%h %s' | grep -F 'Read the prompt box'
-```
+The browser tests serve a mock chat app at each site's address. The real sites change their editors often, so before a release, run through [docs/manual-site-check.md](docs/manual-site-check.md) on each one.
 
 ## License
 
