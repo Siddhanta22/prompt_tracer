@@ -1,10 +1,10 @@
 # Privacy Policy for Prompt Tracer
 
-**Last updated: December 2026 (version 2.2.0)**
+**Last updated: December 2026 (version 2.3.0)**
 
 Prompt Tracer is a leak check for AI chats: it warns you before you send API keys, passwords or personal data to an AI chat, and every check runs on your own device.
 
-## What version 2.2.0 does
+## What version 2.3.0 does
 
 **Where it runs.** Only on these sites: ChatGPT (chatgpt.com), Claude (claude.ai), Gemini (gemini.google.com), Grok (grok.com), DeepSeek (chat.deepseek.com), Copilot (copilot.microsoft.com), Perplexity (perplexity.ai) and Le Chat (chat.mistral.ai). Chrome shows this at install as permission to "read and change your data" on those sites. The extension needs it to read the message you are writing and the files you attach, and, if you choose to redact, to replace the sensitive parts.
 
@@ -22,7 +22,12 @@ If an attached file would clearly leak something, the file is held before the si
 - **Remove file** attaches nothing from that file.
 - **Attach anyway** attaches the file as it is, that one time. Nothing is remembered.
 
-**What it stores.** Nothing. This version writes nothing to the extension's storage: not your text, not your files, not what it found, not your choices.
+**What it stores.** Two things, in the extension's local storage on your device:
+
+- **Four counts of leaks stopped**, one each for secrets, card numbers, IBANs and Social Security numbers, shown in the popup as "14 leaks stopped". A count goes up only when something didn't go out: you chose Redact & send or Attach redacted copy, removed the file, or edited the item out before sending. **Reset totals** in the popup sets them back to 0.
+- **Your setting** for "Underline unsure findings".
+
+Nothing else: not your text, not your files, not what was found, not which site or when.
 
 **What it sends.** Nothing. The extension makes no network requests and contacts no server. Your text and files are never sent anywhere to be checked.
 

@@ -1,6 +1,6 @@
 {
   "name": "prompt-tracer",
-  "version": "2.2.0",
+  "version": "2.3.0",
   "private": true,
   "description": "Leak check for AI chats (Chrome extension). Development scripts only; nothing here ships in the extension.",
   "license": "MIT",
