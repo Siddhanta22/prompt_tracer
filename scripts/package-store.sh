@@ -16,6 +16,12 @@ zip -r "$OUT" \
   background.js \
   popup.html \
   popup.js \
+  engine/validators.js \
+  engine/rules.js \
+  engine/known-test-values.js \
+  engine/scan.js \
+  engine/redact.js \
+  content/ \
   icons/ \
   -x "*.DS_Store" "*/.*"
 

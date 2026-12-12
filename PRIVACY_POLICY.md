@@ -1,16 +1,24 @@
 # Privacy Policy for Prompt Tracer
 
-**Last updated: December 2026 (version 2.0.0)**
+**Last updated: December 2026 (version 2.1.0)**
 
-Prompt Tracer is being rebuilt as an on-device leak check for AI chats. This policy describes what version 2.0.0 actually does, and the rules every later 2.x version will follow.
+Prompt Tracer is a leak check for AI chats: it warns you before you send API keys, passwords or personal data to an AI chat, and every check runs on your own device.
 
-## What version 2.0.0 does
+## What version 2.1.0 does
 
-Version 2.0.0 is a placeholder while the leak check is built. It:
+**Where it runs.** Only on these sites: ChatGPT (chatgpt.com), Claude (claude.ai), Gemini (gemini.google.com), Grok (grok.com), DeepSeek (chat.deepseek.com), Copilot (copilot.microsoft.com), Perplexity (perplexity.ai) and Le Chat (chat.mistral.ai). Chrome shows this at install as permission to "read and change your data" on those sites. The extension needs it to read the message you are writing and, if you choose Redact & send, to replace the sensitive parts.
 
-- **Runs on no website.** It injects no scripts into any page, including ChatGPT, Claude, Grok and Gemini, so it cannot read anything you type.
-- **Has no network access.** Its only permission is `storage`. It has no host permissions, so it cannot contact any server.
-- **Stores nothing about you.** The popup shows only the extension's name and version.
+**What it reads.** The text in the message box you are typing in, and nothing else on the page. Attached files are not read in this version.
+
+**What it does with it.** It checks the text inside your browser tab for API keys, private keys, login tokens, passwords in connection strings, card numbers, IBANs and US Social Security numbers. It underlines what it finds and, if something would clearly leak, stops the send and asks you what to do:
+
+- **Redact & send** replaces each item in your message with a tag such as `[OPENAI_KEY_1]`, then sends it.
+- **Edit** takes you back to your message.
+- **Send anyway** sends that one message as written. This choice is kept in memory only until the message is sent or changed; it is never saved.
+
+**What it stores.** Nothing. This version writes nothing to the extension's storage: not your text, not what it found, not your choices.
+
+**What it sends.** Nothing. The extension makes no network requests and contacts no server. Your text is never sent anywhere to be checked.
 
 ## Data from 1.x is deleted
 
@@ -18,13 +26,11 @@ Versions 1.x (the prompt optimizer) stored data in your browser, including up to
 
 If you saved an OpenAI API key in 1.x, consider revoking it at [platform.openai.com/api-keys](https://platform.openai.com/api-keys) if you no longer use it elsewhere.
 
-## Rules for the leak check (2.x)
-
-When the leak check ships, it will follow these rules:
+## Rules for every 2.x version
 
 1. **Detection happens on your device only.** Your text is checked inside your browser tab. It is never sent to a server, an AI model or any other service to be checked.
-2. **No prompt text is stored.** At most, the extension keeps counts (for example, "3 API keys caught this week"), never the text it checked or what it found.
-3. **No network access.** The extension will not request permission to contact any server.
+2. **No message text is stored.** At most, the extension keeps counts (for example, "saved you from leaking 3 API keys"), never the text it checked or what it found.
+3. **No network requests.** The extension never sends anything over the network. It asks for access to the chat sites only to read and change the message box on the page.
 
 Any change to these rules will be stated in this policy before it ships.
 
