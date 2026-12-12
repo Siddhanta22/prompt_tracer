@@ -111,7 +111,7 @@ test('dropped and pasted files are held and can be attached redacted', async () 
   }
 });
 
-test('typing while a file is held keeps the panel; a stopped send replacing it attaches nothing', async () => {
+test('typing while a file is held keeps the panel; a stopped send covers it, and it comes back', async () => {
   const page = await open(context, 'https://chatgpt.com/', 'textarea');
   await pick(page, [asFile('.env', SECRET_ENV)]);
   await panel(page).getByRole('dialog').waitFor();
@@ -120,7 +120,56 @@ test('typing while a file is held keeps the panel; a stopped send replacing it a
   assert.equal(await panel(page).getAttribute('data-owner'), 'attach', 'typing does not close the file panel');
   await page.keyboard.press('Enter');
   await page.waitForFunction(() => document.querySelector('prompt-tracer-panel')?.dataset.owner === 'send');
+  await panel(page).getByRole('button', { name: /^Edit/ }).click();
+  await page.waitForFunction(() => document.querySelector('prompt-tracer-panel')?.dataset.owner === 'attach');
+  assert.deepEqual(await received(page), [], 'the held file was not attached meanwhile');
+  await panel(page).getByRole('button', { name: /Attach redacted copy/ }).click();
+  await waitForFiles(page, 1);
+  assert.equal((await received(page))[0].text, REDACTED_ENV);
+  await page.close();
+});
+
+test('picking again while a file is held checks the new files too, one panel after the other', async () => {
+  const page = await open(context, 'https://chat.deepseek.com/');
+  await pick(page, [asFile('first.env', SECRET_ENV)]);
+  await panel(page).getByRole('dialog').waitFor();
+  await pick(page, [asFile('second.env', SECRET_ENV)]);
+  await page.waitForFunction(() => /second\.env/.test(document.querySelector('prompt-tracer-panel')?.shadowRoot.textContent));
+  assert.equal(await page.locator('#file').evaluate((i) => i.files.length), 0, 'the new pick is not left in the input');
+  await panel(page).getByRole('button', { name: /Remove file/ }).click();
+  await page.waitForFunction(() => /first\.env/.test(document.querySelector('prompt-tracer-panel')?.shadowRoot.textContent));
+  await panel(page).getByRole('button', { name: /Remove file/ }).click();
   await page.waitForTimeout(200);
-  assert.deepEqual(await received(page), [], 'the held file was not attached');
+  assert.deepEqual(await received(page), []);
+  assert.equal(await page.locator('#file').evaluate((i) => i.files.length), 0);
+  assert.equal(await panel(page).count(), 0);
+  await page.close();
+});
+
+test('a file dropped on a file input reaches the input', async () => {
+  const page = await open(context, 'https://copilot.microsoft.com/');
+  await page.evaluate((text) => {
+    const dt = new DataTransfer();
+    dt.items.add(new File([text], 'drop.env', { type: 'text/plain' }));
+    document.getElementById('file').dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }));
+  }, SECRET_ENV);
+  await panel(page).getByRole('button', { name: /Attach redacted copy/ }).click();
+  await waitForFiles(page, 1);
+  assert.deepEqual(await received(page), [{ via: 'picker', name: 'drop.env', type: 'text/plain', text: REDACTED_ENV }]);
+  await page.close();
+});
+
+test('text pasted together with a held file is still pasted when the file is removed', async () => {
+  const page = await open(context, 'https://www.perplexity.ai/', 'textarea');
+  await page.locator('#composer').click();
+  await page.evaluate((text) => {
+    const dt = new DataTransfer();
+    dt.items.add(new File([text], 'p.env', { type: 'text/plain' }));
+    dt.setData('text/plain', 'see the attached file');
+    document.getElementById('composer').dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
+  }, SECRET_ENV);
+  await panel(page).getByRole('button', { name: /Remove file/ }).click();
+  await page.waitForFunction(() => document.getElementById('composer').value === 'see the attached file', null, { timeout: 2000 });
+  assert.deepEqual(await received(page), []);
   await page.close();
 });

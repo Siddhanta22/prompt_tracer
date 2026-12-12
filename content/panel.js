@@ -56,6 +56,8 @@ kbd { font: 500 11px Inter, system-ui, sans-serif; border-radius: 4px; padding: 
   let host = null;
   let cleanup = null;
   let current = null; // the options of the open panel
+  const waiting = []; // panels covered by a newer one, newest last
+  const MAX_ITEMS = 50;
 
   function el(tag, attrs = {}, text) {
     const e = document.createElement(tag);
@@ -83,14 +85,14 @@ kbd { font: 500 11px Inter, system-ui, sans-serif; border-radius: 4px; padding: 
 
   /**
    * show({ owner, anchor, title, items: [{ name, preview, where }], note: parts,
-   *        error?, actions: [{ label, key?, style, run }], onEscape, onDismiss? })
+   *        error?, actions: [{ label, key?, style, run }], onEscape, waits? })
    * owner: 'send' or 'attach', so each part only closes its own panel.
-   * onDismiss: called if another panel replaces this one before an action.
+   * waits: if another panel opens over this one, this one comes back when
+   * that one closes (held files must not be dropped silently).
    */
   function show(opts) {
-    const previous = current;
-    hide();
-    previous?.onDismiss?.();
+    if (current?.waits) waiting.push(current);
+    close();
     current = opts;
     host = document.createElement('prompt-tracer-panel');
     host.dataset.owner = opts.owner;
@@ -104,11 +106,12 @@ kbd { font: 500 11px Inter, system-ui, sans-serif; border-radius: 4px; padding: 
     head.append(el('h2', { id: 'pt-title' }, opts.title), el('span', { class: 'brand' }, 'Prompt Tracer'));
 
     const list = el('ul');
-    for (const item of opts.items) {
+    for (const item of opts.items.slice(0, MAX_ITEMS)) {
       const li = el('li');
       li.append(el('span', { class: 'name' }, item.name), el('code', {}, item.preview), el('span', { class: 'line', title: item.where }, item.where));
       list.append(li);
     }
+    if (opts.items.length > MAX_ITEMS) list.append(el('li', {}, `and ${opts.items.length - MAX_ITEMS} more`));
 
     const note = el('p', { class: 'note', id: 'pt-note' });
     for (const part of opts.note) note.append(typeof part === 'string' ? document.createTextNode(part) : el('code', {}, part.code));
@@ -192,14 +195,20 @@ kbd { font: 500 11px Inter, system-ui, sans-serif; border-radius: 4px; padding: 
     }
   }
 
-  // owner: close only if the open panel is that owner's.
-  function hide(owner) {
-    if (owner && current?.owner !== owner) return;
+  function close() {
     current = null;
     cleanup?.();
     cleanup = null;
     host?.remove();
     host = null;
+  }
+
+  // owner: close only if the open panel is that owner's. A panel that was
+  // waiting underneath comes back.
+  function hide(owner) {
+    if (owner && current?.owner !== owner) return;
+    close();
+    if (waiting.length) show(waiting.pop());
   }
 
   const isOpen = () => !!host;
