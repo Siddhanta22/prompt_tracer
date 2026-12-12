@@ -44,3 +44,7 @@ The 1.x page script was removed in 2.0.0, but these fixes to it are worth reusin
 ```bash
 git log --all --format='%h %s' | grep -F 'Read the prompt box'
 ```
+
+## License
+
+MIT, see [LICENSE](LICENSE). Detection rules are adapted from [Betterleaks](https://github.com/betterleaks/betterleaks) and [gitleaks](https://github.com/gitleaks/gitleaks), both MIT; [NOTICE](NOTICE) lists the pinned versions and their licenses.
