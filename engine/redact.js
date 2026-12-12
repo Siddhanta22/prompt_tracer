@@ -19,12 +19,17 @@
   // Adds a tag for each new value, numbered after the tags already in the
   // map, so one map can number several texts (a message and its files).
   function extendTags(tags, findings) {
+    const count = new Map(); // label -> highest number given
+    for (const t of tags.values()) {
+      const m = /^\[(.+)_(\d+)\]$/.exec(t);
+      if (m) count.set(m[1], Math.max(count.get(m[1]) || 0, +m[2]));
+    }
     for (const f of findings.slice().sort((a, b) => a.start - b.start)) {
       const key = keyOf(f);
       if (tags.has(key)) continue;
-      let used = 0;
-      for (const t of tags.values()) if (t.startsWith(`[${f.label}_`)) used++;
-      tags.set(key, `[${f.label}_${used + 1}]`);
+      const n = (count.get(f.label) || 0) + 1;
+      count.set(f.label, n);
+      tags.set(key, `[${f.label}_${n}]`);
     }
     return tags;
   }

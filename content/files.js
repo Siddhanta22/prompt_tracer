@@ -33,33 +33,88 @@
     return TYPES.test(file.type);
   }
 
+  const SKIPPED = (file) => ({ file, status: 'skipped', findings: [] });
+
+  // Text and how to write it back. A redacted copy must keep every byte
+  // that isn't redacted, so the encoding is kept: UTF-16 by its byte order
+  // mark, UTF-8 if it decodes cleanly, otherwise one byte per character
+  // (Latin-1 and similar), redacted in place in the original bytes.
+  function decode(bytes) {
+    if (bytes[0] === 0xff && bytes[1] === 0xfe) return { encoding: 'utf-16le', text: new TextDecoder('utf-16le', { ignoreBOM: true }).decode(bytes) };
+    if (bytes[0] === 0xfe && bytes[1] === 0xff) return { encoding: 'utf-16be', text: new TextDecoder('utf-16be', { ignoreBOM: true }).decode(bytes) };
+    // Like git: a NUL byte near the start means binary.
+    if (bytes.subarray(0, 8000).includes(0)) return null;
+    try {
+      return { encoding: 'utf-8', text: new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes) };
+    } catch {
+      return { encoding: 'bytes', text: new TextDecoder('windows-1252').decode(bytes) };
+    }
+  }
+
   /**
    * @returns {Promise<{file, status: 'skipped'|'clean'|'found', text?, findings}>}
    *   findings: the sure ones only; unsure findings never hold a file.
    */
   async function check(file) {
-    if (!isCheckable(file)) return { file, status: 'skipped', findings: [] };
+    if (!isCheckable(file)) return SKIPPED(file);
     let bytes;
     try {
       bytes = new Uint8Array(await file.arrayBuffer());
     } catch {
-      return { file, status: 'skipped', findings: [] }; // unreadable: the site can't read it either
+      return SKIPPED(file); // unreadable: the site can't read it either
     }
-    // Like git: a NUL byte near the start means binary.
-    if (bytes.subarray(0, 8000).includes(0)) return { file, status: 'skipped', findings: [] };
-    const text = new TextDecoder().decode(bytes);
-    const findings = PT.scan(text).filter((f) => f.tier === 'sure');
-    return { file, status: findings.length ? 'found' : 'clean', text, findings };
+    const decoded = decode(bytes);
+    if (!decoded) return SKIPPED(file);
+    const findings = PT.scan(decoded.text).filter((f) => f.tier === 'sure');
+    return { file, status: findings.length ? 'found' : 'clean', findings, bytes, ...decoded };
+  }
+
+  // Line number of each finding, in one pass over the text.
+  function lineNumbers(text, findings) {
+    const order = findings.map((f, i) => i).sort((a, b) => findings[a].start - findings[b].start);
+    const lines = new Array(findings.length);
+    let line = 1;
+    let at = 0;
+    for (const i of order) {
+      for (; at < findings[i].start; at++) if (text.charCodeAt(at) === 10) line++;
+      lines[i] = line;
+    }
+    return lines;
+  }
+
+  function utf16(text, bigEndian) {
+    const out = new Uint8Array(text.length * 2);
+    for (let i = 0; i < text.length; i++) {
+      const c = text.charCodeAt(i);
+      out[2 * i + (bigEndian ? 1 : 0)] = c & 0xff;
+      out[2 * i + (bigEndian ? 0 : 1)] = c >> 8;
+    }
+    return out;
   }
 
   // tags: shared across the files of one attach, so a key in two files gets
   // one tag.
   function redactedCopy(result, tags) {
-    const { file, text, findings } = result;
-    return new File([PT.redact(text, findings, tags)], file.name, { type: file.type, lastModified: file.lastModified });
+    const { file, text, findings, encoding, bytes } = result;
+    let parts;
+    if (encoding === 'bytes') {
+      // One byte per character: offsets in the text are offsets in the bytes.
+      PT.redaction.extendTags(tags, findings);
+      parts = [];
+      let at = 0;
+      for (const f of findings.slice().sort((a, b) => a.start - b.start)) {
+        parts.push(bytes.subarray(at, f.start), tags.get(PT.redaction.keyOf(f)));
+        at = f.end;
+      }
+      parts.push(bytes.subarray(at));
+    } else {
+      const redacted = PT.redact(text, findings, tags);
+      parts = [encoding === 'utf-8' ? redacted : utf16(redacted, encoding === 'utf-16be')];
+    }
+    return new File(parts, file.name, { type: file.type, lastModified: file.lastModified });
   }
 
-  const files = { isCheckable, check, redactedCopy, MAX_BYTES };
+  const files = { isCheckable, check, redactedCopy, lineNumbers, MAX_BYTES };
   PT.files = files;
   if (typeof module === 'object' && module.exports) module.exports = files;
 })(globalThis);

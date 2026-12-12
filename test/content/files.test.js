@@ -51,3 +51,51 @@ test('redacted copies keep the name and type, and share tags across files', asyn
   assert.equal(await copyA.text(), 'KEY=[OPENAI_KEY_1]\nTOKEN=[GITHUB_TOKEN_1]\n');
   assert.equal(await copyB.text(), '{"token": "[GITHUB_TOKEN_1]"}');
 });
+
+test('a redacted copy of a Latin-1 file keeps every other byte as it was', async () => {
+  // "José,Müller,<card>" in Latin-1: é = 0xE9, ü = 0xFC, not valid UTF-8.
+  const before = Buffer.concat([Buffer.from([0x4a, 0x6f, 0x73, 0xe9]), Buffer.from(',M'), Buffer.from([0xfc]), Buffer.from('ller,4539 7877 8932 8790\n')]);
+  const r = await files.check(new File([before], 'users.csv', { type: 'text/csv' }));
+  assert.equal(r.status, 'found');
+  const out = Buffer.from(await files.redactedCopy(r, new Map()).arrayBuffer());
+  assert.deepEqual(out, Buffer.concat([Buffer.from([0x4a, 0x6f, 0x73, 0xe9]), Buffer.from(',M'), Buffer.from([0xfc]), Buffer.from('ller,[CARD_NUMBER_1]\n')]));
+});
+
+test('a UTF-8 byte order mark survives redaction', async () => {
+  const r = await files.check(new File([Buffer.from([0xef, 0xbb, 0xbf]), `é ${KEY}`], 'k.txt'));
+  const out = Buffer.from(await files.redactedCopy(r, new Map()).arrayBuffer());
+  assert.deepEqual(out, Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from('é [OPENAI_KEY_1]')]));
+});
+
+test('UTF-16 text files (as Windows tools write them) are checked and redacted in UTF-16', async () => {
+  const le = Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(`key=${KEY}\n`, 'utf16le')]);
+  const r = await files.check(new File([le], 'keys.txt'));
+  assert.equal(r.status, 'found');
+  const out = Buffer.from(await files.redactedCopy(r, new Map()).arrayBuffer());
+  assert.deepEqual(out, Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from('key=[OPENAI_KEY_1]\n', 'utf16le')]));
+
+  const beText = Buffer.from(`key=${KEY}\n`, 'utf16le').swap16();
+  const rb = await files.check(new File([Buffer.from([0xfe, 0xff]), beText], 'keys-be.txt'));
+  assert.equal(rb.status, 'found');
+  const outBe = Buffer.from(await files.redactedCopy(rb, new Map()).arrayBuffer());
+  assert.deepEqual(outBe, Buffer.concat([Buffer.from([0xfe, 0xff]), Buffer.from('key=[OPENAI_KEY_1]\n', 'utf16le').swap16()]));
+});
+
+test('a big file with thousands of findings is checked and redacted quickly', async () => {
+  const card = (i) => { // distinct valid Visa numbers
+    const body = `4539${String(i).padStart(11, '0')}`;
+    let sum = 0;
+    for (let k = 0; k < 15; k++) { let d = +body[14 - k]; if (k % 2 === 0) { d *= 2; if (d > 9) d -= 9; } sum += d; }
+    return body + ((10 - (sum % 10)) % 10);
+  };
+  const rows = Array.from({ length: 20000 }, (_, i) => `customer${i},${card(i + 1000)},${'x'.repeat(150)}`);
+  const t0 = performance.now();
+  const r = await files.check(new File([rows.join('\n')], 'customers.csv'));
+  const lines = files.lineNumbers(r.text, r.findings);
+  const copy = files.redactedCopy(r, new Map());
+  const ms = performance.now() - t0;
+  assert.equal(r.findings.length, 20000);
+  assert.equal(lines[19999], 20000);
+  assert.match((await copy.text()).split('\n')[19999], /^customer19999,\[CARD_NUMBER_20000\],/);
+  assert.ok(ms < 3000, `took ${ms} ms`);
+});
