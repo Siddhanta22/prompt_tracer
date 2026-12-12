@@ -1,8 +1,8 @@
 # Prompt Tracer
 
-**A leak check for AI chats.** Prompt Tracer warns you before you send API keys, passwords or personal data to ChatGPT, Claude, Gemini, Grok, DeepSeek, Copilot, Perplexity or Le Chat, with every check running on your own device.
+**Stops secrets before they reach AI chats.** Prompt Tracer stops you before you send API keys, passwords or personal data to ChatGPT, Claude, Gemini, Grok, DeepSeek, Copilot, Perplexity or Le Chat, with every check running on your own device.
 
-> **Status: 2.3.0.** Messages are checked while you type and before they're sent. If something would clearly leak, the send is stopped and you choose: **Redact & send**, **Edit**, or **Send anyway**. Text files you attach are checked before the site receives them: **Attach redacted copy**, **Remove file**, or **Attach anyway**. The popup counts the leaks it stopped, by kind. Not yet: images and PDFs.
+> **Status: 3.0.0.** Messages are checked while you type and before they're sent. If something would clearly leak, the send is stopped and the panel lists everything found, possible passwords too. Redact each value in the message one at a time (and undo it), or press Enter to **Redact all & send**. **Send anyway** sends as written, and that tab stops asking about those values until it closes. Text files you attach are checked before the site receives them: **Attach redacted copy**, **Remove file**, or **Attach anyway**. The toolbar shield turns indigo on a chat that's being checked, and the popup counts the leaks stopped. A fresh install opens a welcome page with a short demo. Not yet: images and PDFs.
 
 ## Why it changed
 
@@ -17,7 +17,7 @@ A leak check solves a problem the AI can't: once a secret is sent, it's too late
 ## Privacy rules
 
 1. **Detection on the device only.** Text is checked inside the browser tab, never sent anywhere to be checked.
-2. **No message text stored.** Only four counts of leaks stopped (secrets, card numbers, IBANs, SSNs) and the one setting. No values, sites or times.
+2. **No message text stored.** Only four counts of leaks stopped (secrets, card numbers, IBANs, SSNs) and the one setting. No values, sites or times. Values you send anyway are remembered in the tab's memory only, never written to disk.
 3. **No network requests.** Site access is used only to read and change the message box, and to read files you attach, on the eight chat sites.
 
 Updating from 1.x deletes everything 1.x stored, including prompt history and any saved OpenAI API key. See [PRIVACY_POLICY.md](PRIVACY_POLICY.md).
@@ -35,9 +35,9 @@ To build a Chrome Web Store upload ZIP: `scripts/package-store.sh`.
 The engine in [`engine/`](engine/) is plain JavaScript with no page access, so it is tested on its own. For each rule it runs: keyword prefilter, pattern match, randomness and placeholder checks, a skip list of published test values (Stripe test cards, AWS's example key, example IBANs and SSNs), then checksums (GitHub's CRC32, Luhn, IBAN mod-97, SSN rules).
 
 - **Sure** findings (a key with a provider prefix, a checksum-valid number) get a red underline and stop the send.
-- **Unsure** findings (generic `password = ...` or `api_key = ...` assignments) get an amber underline only.
+- **Unsure** findings (generic `password = ...` or `api_key = ...` assignments) get an amber underline only, with a note on hover. On their own they never stop a send; when a send is stopped for something sure, they are listed too, and **Redact all & send** redacts them.
 
-On the page, [`content/`](content/) finds the message box, underlines findings ([CSS Custom Highlight API](https://developer.mozilla.org/en-US/docs/Web/API/CSS_Custom_Highlight_API), or an overlay for plain text boxes), catches the send in the capture phase (Enter outside IME composition, the send button, form submit), and shows the stop panel. Redaction goes through the editor (`execCommand('insertText')`), so the site sees a normal edit and Undo works.
+On the page, [`content/`](content/) finds the message box, underlines findings ([CSS Custom Highlight API](https://developer.mozilla.org/en-US/docs/Web/API/CSS_Custom_Highlight_API), or an overlay for plain text boxes), catches the send in the capture phase (Enter outside IME composition, the send button, form submit), and shows the stop panel. Redaction goes through the editor (`execCommand('insertText')`), so the site sees a normal edit and Undo works. The panel matches the site's light or dark background; its colours, and the popup's, come from one file, [`ui/colors.js`](ui/colors.js).
 
 Attached files are caught the same way, from the file picker, drag-and-drop and paste, before the site's own handlers run. Text, config, log and code files up to 5 MB are read in memory and checked; binary files, images and PDFs go through unchecked. Only sure findings hold a file. A redacted copy has the same name and type, and the file on disk is never changed.
 
