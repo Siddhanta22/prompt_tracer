@@ -10,10 +10,15 @@ function createFakeChrome() {
   const installedListeners = [];
   const messageListeners = [];
   const store = new Map();
+  const opened = []; // tabs opened
+  const perTab = new Map(); // tabId -> { icon, title } set for that tab
+  const setFor = (tabId, values) => perTab.set(tabId, { ...perTab.get(tabId), ...values });
   return {
     installedListeners,
     messageListeners,
     store,
+    opened,
+    perTab,
     // Delivers a message as Chrome would and resolves with the reply.
     send(message, sender = { id: 'test-extension' }) {
       return new Promise((resolve) => {
@@ -22,8 +27,16 @@ function createFakeChrome() {
         if (!async) resolve(undefined);
       });
     },
+    tabs: {
+      create: async (props) => { opened.push(props); return { id: 100 + opened.length, ...props }; },
+    },
+    action: {
+      setIcon: async ({ tabId, path }) => setFor(tabId, { icon: path }),
+      setTitle: async ({ tabId, title }) => setFor(tabId, { title }),
+    },
     runtime: {
       id: 'test-extension',
+      getURL: (p) => `chrome-extension://test-extension/${p}`,
       onInstalled: { addListener: (fn) => installedListeners.push(fn) },
       onMessage: { addListener: (fn) => messageListeners.push(fn) },
     },

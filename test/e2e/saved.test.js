@@ -1,6 +1,6 @@
 const { test, before, after, beforeEach } = require('node:test');
 const assert = require('node:assert/strict');
-const { launch, open, sent, received, storage, clearStorage, setStorage, extensionId } = require('./harness');
+const { launch, open, sent, received, storage, clearStorage, setStorage, extensionId, worker } = require('./harness');
 const { rng, providerSamples } = require('../helpers/fake-secrets');
 
 const KEY = providerSamples(rng(51)).find(([l]) => l === 'OPENAI_KEY')[1];
@@ -29,7 +29,7 @@ const typeAndEnter = async (page, text) => {
 test('Redact & send counts each redacted value once, by kind', async () => {
   const page = await open(context, 'https://chatgpt.com/', 'textarea');
   await typeAndEnter(page, `key ${KEY} again ${KEY} card ${CARD}`);
-  await panel(page).getByRole('button', { name: /Redact & send/ }).click();
+  await panel(page).getByRole('button', { name: /Redact all & send/ }).click();
   assert.deepEqual(await waitForSaved({ secret: 1, card: 1, iban: 0, ssn: 0 }), { secret: 1, card: 1, iban: 0, ssn: 0 });
   await page.close();
 });
@@ -87,6 +87,20 @@ test('a value sent anyway is never counted later, even when the next message lea
   await page.close();
 });
 
+test('a stopped value that later goes out is not counted, even after Attach anyway remembered it', async () => {
+  const page = await open(context, 'https://chatgpt.com/', 'textarea');
+  await typeAndEnter(page, `card ${CARD}`);
+  await panel(page).getByRole('button', { name: /^Edit/ }).click();
+  await page.locator('#file').setInputFiles([{ name: 'c.env', mimeType: 'text/plain', buffer: Buffer.from(`CARD=${CARD}\n`) }]);
+  await panel(page).getByRole('button', { name: /Attach anyway/ }).click();
+  await page.locator('#composer').click();
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => window.__sent.length === 1, null, { timeout: 3000 });
+  await page.waitForTimeout(1300);
+  assert.equal(await saved(), undefined, 'the card went out in the message');
+  await page.close();
+});
+
 test('a clean send counts nothing', async () => {
   const page = await open(context, 'https://chatgpt.com/', 'textarea');
   await typeAndEnter(page, 'hello');
@@ -115,37 +129,66 @@ async function openPopup() {
   return page;
 }
 
-test('the popup shows the totals, and Reset asks once, then sets them to 0', async () => {
-  await setStorage(context, { saved: { secret: 9, card: 3, iban: 1, ssn: 1 } });
-  const page = await openPopup();
-  await page.waitForFunction(() => document.getElementById('total').textContent === '14');
-  assert.equal(await page.locator('[data-kind="secret"] .count').textContent(), '9');
-  assert.equal(await page.locator('[data-kind="ssn"] .count').textContent(), '1');
-  assert.equal(await page.locator('#total-word').textContent(), 'leaks stopped');
+// The popup as Chrome opens it: in its own window, over the active tab of
+// the window behind it.
+async function popupOver(tabPage) {
+  await tabPage.bringToFront();
+  const url = `chrome-extension://${await extensionId(context)}/popup.html`;
+  const [page] = await Promise.all([
+    context.waitForEvent('page', (p) => p.url() === url),
+    (await worker(context)).evaluate((u) => chrome.windows.create({ url: u, type: 'popup', focused: false }), url),
+  ]);
+  await page.waitForLoadState();
+  return page;
+}
 
-  assert.equal(await page.getByRole('button', { name: 'Reset', exact: true }).isVisible(), false, 'no confirmation before asking');
-  await page.getByRole('button', { name: 'Reset totals' }).click();
-  assert.deepEqual(await saved(), { secret: 9, card: 3, iban: 1, ssn: 1 }, 'the first click only asks');
-  await page.getByRole('button', { name: 'Reset', exact: true }).click();
-  assert.deepEqual(await waitForSaved({ secret: 0, card: 0, iban: 0, ssn: 0 }), { secret: 0, card: 0, iban: 0, ssn: 0 });
-  await page.waitForFunction(() => !document.getElementById('empty').hidden);
-  assert.equal(await page.getByRole('button', { name: /^Reset/ }).first().isVisible(), false, 'nothing to reset at 0');
+test('the popup shows the total and one line by kind, with no reset', async () => {
+  await setStorage(context, { saved: { secret: 12, card: 2, iban: 0, ssn: 0 } });
+  const page = await openPopup();
+  await page.waitForFunction(() => document.getElementById('total').textContent === '14 leaks stopped');
+  assert.equal(await page.locator('#by-kind').textContent(), '12 secrets · 2 card numbers');
+  assert.equal(await page.getByRole('button', { name: /reset/i }).count(), 0);
+  await setStorage(context, { saved: { secret: 0, card: 0, iban: 1, ssn: 0 } });
+  await page.waitForFunction(() => document.getElementById('total').textContent === '1 leak stopped');
+  assert.equal(await page.locator('#by-kind').textContent(), '1 bank account');
   await page.close();
+});
+
+test('with nothing stopped yet, the popup says so', async () => {
+  const page = await openPopup();
+  await page.waitForFunction(() => document.getElementById('total').textContent === 'Nothing caught yet');
+  assert.match(await page.locator('#by-kind').textContent(), /never the value/);
+  await page.close();
+});
+
+test('the popup says whether the tab behind it is checked', async () => {
+  const chat = await open(context, 'https://claude.ai/');
+  let page = await popupOver(chat);
+  await page.waitForFunction(() => /Checking this chat/.test(document.getElementById('status').textContent));
+  assert.match(await page.locator('#status').textContent(), /claude\.ai/);
+  await page.close();
+
+  const other = await context.newPage();
+  await other.goto(`chrome-extension://${await extensionId(context)}/popup.html?not-a-chat`);
+  page = await popupOver(other);
+  await page.waitForFunction(() => /Not checking this tab/.test(document.getElementById('status').textContent));
+  await page.close();
+  await other.close();
+  await chat.close();
 });
 
 test('the popup updates while open when a save is counted', async () => {
   const page = await openPopup();
-  await page.waitForFunction(() => !document.getElementById('empty').hidden);
+  await page.waitForFunction(() => document.getElementById('total').textContent === 'Nothing caught yet');
   const chat = await open(context, 'https://chatgpt.com/', 'textarea');
   await typeAndEnter(chat, `card ${CARD}`);
-  await panel(chat).getByRole('button', { name: /Redact & send/ }).click();
-  await page.waitForFunction(() => document.getElementById('total').textContent === '1', null, { timeout: 3000 });
-  assert.equal(await page.locator('#total-word').textContent(), 'leak stopped');
+  await panel(chat).getByRole('button', { name: /Redact all & send/ }).click();
+  await page.waitForFunction(() => document.getElementById('total').textContent === '1 leak stopped', null, { timeout: 3000 });
   await chat.close();
   await page.close();
 });
 
-test('turning off "Underline unsure findings" removes amber underlines at once; red ones stay', async () => {
+test('turning off "Underline possible secrets" removes amber underlines at once; red ones stay', async () => {
   const chat = await open(context, 'https://chatgpt.com/', 'contenteditable');
   await chat.locator('#composer').click();
   await chat.keyboard.type(`DB_PASSWORD="Summer2024!x" and ${KEY}`);
@@ -153,7 +196,7 @@ test('turning off "Underline unsure findings" removes amber underlines at once; 
   await chat.waitForFunction(() => CSS.highlights.get('prompt-tracer-unsure')?.size === 1);
 
   const page = await openPopup();
-  const toggle = page.getByRole('switch', { name: /Underline unsure findings/ });
+  const toggle = page.getByRole('switch', { name: /Underline possible secrets/ });
   assert.equal(await toggle.getAttribute('aria-checked'), 'true', 'on by default');
   await toggle.click();
   for (let i = 0; i < 40 && (await storage(context)).underlineUnsure !== false; i++) await page.waitForTimeout(50);
