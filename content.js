@@ -439,13 +439,6 @@ class PromptTracer {
 
   async checkTutorial() {
     try {
-      // Mark as first install if not already marked
-      chrome.storage.local.get(['firstInstall'], (result) => {
-        if (!result.firstInstall) {
-          InteractiveTutorial.markFirstInstall();
-        }
-      });
-
       // Check if tutorial should be shown
       const shouldShow = await InteractiveTutorial.shouldShowTutorial();
       if (shouldShow) {

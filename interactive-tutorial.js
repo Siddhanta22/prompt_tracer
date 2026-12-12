@@ -16,8 +16,8 @@ class InteractiveTutorial {
         position: "center"
       },
       {
-        title: "📊 Understanding Your Metrics",
-        content: "We use 6 key metrics to evaluate your prompts: Clarity, Specificity, Structure, Context, Intent, and Completeness.",
+        title: "📊 Understanding Your Score",
+        content: "Every prompt is checked against 5 basics: enough detail, a clear action, specific details, audience or context, and a structure or format.",
         action: "next",
         position: "center"
       },
@@ -29,8 +29,8 @@ class InteractiveTutorial {
       },
       {
         title: "💡 Let's Try It!",
-        content: "Go to ChatGPT and type: 'write about AI'. Then watch the magic happen!",
-        action: "demo",
+        content: "Close this guide and type a prompt into the chat box, for example 'write about AI', then pause for a moment. The analysis panel appears next to it.",
+        action: "next",
         position: "center"
       },
       {
@@ -67,6 +67,10 @@ class InteractiveTutorial {
     
     this.tutorialElement = null;
     this.isActive = false;
+    // One bound reference, so close() can actually remove the listener.
+    // Binding again at removal time made a new function and removed
+    // nothing, leaving a keydown handler that swallows Space/arrow keys.
+    this.onKeydown = this.handleKeydown.bind(this);
   }
 
   start() {
@@ -266,7 +270,7 @@ class InteractiveTutorial {
     document.body.appendChild(this.tutorialElement);
 
     // Add keyboard navigation
-    document.addEventListener('keydown', this.handleKeydown.bind(this));
+    document.addEventListener('keydown', this.onKeydown);
   }
 
   showStep(stepIndex) {
@@ -292,9 +296,6 @@ class InteractiveTutorial {
     if (step.action === 'finish') {
       nextBtn.textContent = 'Get started!';
       nextBtn.style.background = 'var(--pt-success, #1a9d5c)';
-    } else if (step.action === 'demo') {
-      nextBtn.textContent = 'Try it now';
-      nextBtn.style.background = 'var(--pt-warning, #c17a10)';
     } else {
       nextBtn.textContent = 'Next →';
       nextBtn.style.background = 'var(--pt-accent, #5b5bd6)';
@@ -309,11 +310,6 @@ class InteractiveTutorial {
     if (currentStep.action === 'finish') {
       this.close();
       return;
-    }
-    
-    if (currentStep.action === 'demo') {
-      // Open ChatGPT in new tab
-      window.open('https://chat.openai.com', '_blank');
     }
     
     if (this.currentStep < this.steps.length - 1) {
@@ -347,22 +343,20 @@ class InteractiveTutorial {
       this.tutorialElement = null;
     }
     this.isActive = false;
-    document.removeEventListener('keydown', this.handleKeydown.bind(this));
+    document.removeEventListener('keydown', this.onKeydown);
   }
 
   // Check if tutorial should be shown
   static shouldShowTutorial() {
     return new Promise((resolve) => {
-      chrome.storage.local.get(['tutorialCompleted', 'firstInstall'], (result) => {
-        const shouldShow = !result.tutorialCompleted && result.firstInstall;
-        resolve(shouldShow);
+      // There used to be a separate firstInstall flag, written and read
+      // concurrently on the first page load, so the tutorial skipped the
+      // first visit and appeared on the second. "Not completed" is the
+      // whole condition.
+      chrome.storage.local.get(['tutorialCompleted'], (result) => {
+        resolve(!result.tutorialCompleted);
       });
     });
-  }
-
-  // Mark as first install
-  static markFirstInstall() {
-    chrome.storage.local.set({ 'firstInstall': true });
   }
 }
 
