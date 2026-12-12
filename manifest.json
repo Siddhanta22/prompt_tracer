@@ -29,7 +29,7 @@
         "https://grok.com/*",
         "https://gemini.google.com/*"
       ],
-      "js": ["interactive-tutorial.js", "content.js"],
+      "js": ["interactive-tutorial.js"],
       "run_at": "document_end"
     }
   ],
