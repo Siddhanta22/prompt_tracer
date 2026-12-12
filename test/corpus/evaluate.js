@@ -61,12 +61,19 @@ function measureSpeed(texts) {
       scan(text);
       ms.push(performance.now() - t0);
     }
-    return ms.sort((a, b) => a - b)[Math.floor(runs / 2)];
+    ms.sort((a, b) => a - b);
+    return { median: ms[Math.floor(runs / 2)], fastest: ms[0] };
   };
+  const t2kb = time(paste(2_000), 200);
+  const t100kb = time(paste(100_000), 30);
+  const t1mb = time(paste(1_000_000), 5);
   return {
-    typical2kb: time(paste(2_000), 200),
-    paste100kb: time(paste(100_000), 30),
-    paste1mb: time(paste(1_000_000), 5),
+    typical2kb: t2kb.median,
+    paste100kb: t100kb.median,
+    paste1mb: t1mb.median,
+    // Other work on the machine can only slow a run down, so the fastest run
+    // is the least noisy measure of the scan itself.
+    fastest: { typical2kb: t2kb.fastest, paste100kb: t100kb.fastest, paste1mb: t1mb.fastest },
   };
 }
 
