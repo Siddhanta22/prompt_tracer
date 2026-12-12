@@ -19,7 +19,7 @@ ul { list-style: none; margin: 0; padding: 0 16px; display: flex; flex-direction
 li { display: flex; align-items: center; gap: 12px; background: #fef2f2; border-radius: 8px; padding: 9px 12px; }
 .name { font-weight: 500; min-width: 120px; }
 code { font: 13px ui-monospace, "JetBrains Mono", Menlo, monospace; color: #52525b; }
-.line { margin-left: auto; font-size: 12px; color: #71717a; white-space: nowrap; }
+.line { margin-left: auto; font-size: 12px; color: #71717a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 45%; }
 .note { margin: 12px 16px 0; font-size: 13px; color: #52525b; }
 .note code { font-size: 12px; background: #f4f4f5; border-radius: 4px; padding: 1px 5px; }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 14px 16px; }
@@ -55,6 +55,9 @@ kbd { font: 500 11px Inter, system-ui, sans-serif; border-radius: 4px; padding: 
 
   let host = null;
   let cleanup = null;
+  let current = null; // the options of the open panel
+  const waiting = []; // panels covered by a newer one, newest last
+  const MAX_ITEMS = 50;
 
   function el(tag, attrs = {}, text) {
     const e = document.createElement(tag);
@@ -70,66 +73,72 @@ kbd { font: 500 11px Inter, system-ui, sans-serif; border-radius: 4px; padding: 
     return b;
   }
 
+  // Inline text for the note: strings, and { code } for tags.
+  function tagList(tags) {
+    const parts = [];
+    tags.forEach((t, i) => {
+      if (i) parts.push(i === tags.length - 1 ? ' and ' : ', ');
+      parts.push({ code: t });
+    });
+    return parts;
+  }
+
   /**
-   * show({ composer, text, findings, tags, error?, onRedact, onEdit, onSendAnyway })
-   * findings: the sure findings; tags: Map keyOf -> tag.
+   * show({ owner, anchor, title, items: [{ name, preview, where }], note: parts,
+   *        error?, actions: [{ label, key?, style, run }], onEscape, waits? })
+   * owner: 'send' or 'attach', so each part only closes its own panel.
+   * waits: if another panel opens over this one, this one comes back when
+   * that one closes (held files must not be dropped silently).
    */
   function show(opts) {
-    hide();
+    if (current?.waits) waiting.push(current);
+    close();
+    current = opts;
     host = document.createElement('prompt-tracer-panel');
+    host.dataset.owner = opts.owner;
     const shadow = host.attachShadow({ mode: 'open' });
     const style = document.createElement('style');
     style.textContent = CSS;
     const panel = el('section', { class: 'panel', role: 'dialog', 'aria-labelledby': 'pt-title', 'aria-describedby': 'pt-note' });
 
-    const n = opts.findings.length;
     const head = el('div', { class: 'head' });
     head.insertAdjacentHTML('afterbegin', SHIELD); // static markup, no user data
-    head.append(
-      el('h2', { id: 'pt-title' }, `Send stopped: ${n === 1 ? '1 thing' : `${n} things`} here shouldn't leave your browser`),
-      el('span', { class: 'brand' }, 'Prompt Tracer'),
-    );
+    head.append(el('h2', { id: 'pt-title' }, opts.title), el('span', { class: 'brand' }, 'Prompt Tracer'));
 
     const list = el('ul');
-    for (const f of opts.findings) {
+    for (const item of opts.items.slice(0, MAX_ITEMS)) {
       const li = el('li');
-      li.append(
-        el('span', { class: 'name' }, PT.describe.name(f.label)),
-        el('code', {}, PT.describe.preview(f)),
-        el('span', { class: 'line' }, `line ${PT.describe.lineOf(opts.text, f.start)}`),
-      );
+      li.append(el('span', { class: 'name' }, item.name), el('code', {}, item.preview), el('span', { class: 'line', title: item.where }, item.where));
       list.append(li);
     }
+    if (opts.items.length > MAX_ITEMS) list.append(el('li', {}, `and ${opts.items.length - MAX_ITEMS} more`));
 
     const note = el('p', { class: 'note', id: 'pt-note' });
-    const uniqueTags = [...new Set(opts.findings.map((f) => opts.tags.get(PT.redaction.keyOf(f))))];
-    note.append(document.createTextNode('Redact & send sends '));
-    uniqueTags.forEach((t, i) => {
-      if (i) note.append(document.createTextNode(i === uniqueTags.length - 1 ? ' and ' : ', '));
-      note.append(el('code', {}, t));
-    });
-    note.append(document.createTextNode(' in their place. The AI can still follow your message.'));
+    for (const part of opts.note) note.append(typeof part === 'string' ? document.createTextNode(part) : el('code', {}, part.code));
 
-    const redact = button('primary', 'Redact & send', 'Enter');
-    const edit = button('secondary', 'Edit', 'Esc');
-    const anyway = button('quiet', 'Send anyway');
     const actions = el('div', { class: 'actions' });
-    actions.append(redact, edit, anyway, el('span', { class: 'foot' }, 'Checked on this device. Nothing sent or stored.'));
+    const buttons = opts.actions.map((a) => {
+      const b = button(a.style, a.label, a.key);
+      actions.append(b);
+      return b;
+    });
+    actions.append(el('span', { class: 'foot' }, 'Checked on this device. Nothing sent or stored.'));
+    const primary = buttons[0];
 
     panel.append(head, list, note);
     if (opts.error) panel.append(el('p', { class: 'error', role: 'alert' }, opts.error));
     panel.append(actions);
     shadow.append(style, panel);
     document.documentElement.append(host);
-    place(panel, opts.composer);
+    place(panel, opts.anchor);
 
-    // The Enter that stopped the send may still be held (or repeating):
-    // focus Redact & send only once that key is released, so one press can't
-    // also trigger it.
+    // A key that opened the panel (the Enter that stopped a send) may still be
+    // held or repeating: focus the first button only once that key is
+    // released, so one press can't also trigger it.
     let armed = false;
     const arm = () => {
       armed = true;
-      redact.focus();
+      primary.focus();
     };
     const armTimer = setTimeout(arm, 600);
     const onKeyUp = (e) => {
@@ -142,25 +151,22 @@ kbd { font: 500 11px Inter, system-ui, sans-serif; border-radius: 4px; padding: 
     window.addEventListener('keyup', onKeyUp, true);
 
     // A mouse click (detail >= 1) is always deliberate; keyboard activation
-    // (detail 0) waits until the stopping key is released.
-    const act = (fn) => (e) => {
+    // (detail 0) waits until the opening key is released.
+    opts.actions.forEach((a, i) => buttons[i].addEventListener('click', (e) => {
       if (!e.isTrusted || (e.detail === 0 && !armed)) return;
       e.preventDefault();
       e.stopPropagation();
-      fn();
-    };
-    redact.addEventListener('click', act(opts.onRedact));
-    edit.addEventListener('click', act(opts.onEdit));
-    anyway.addEventListener('click', act(opts.onSendAnyway));
+      a.run();
+    }));
     panel.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && e.isTrusted) {
         e.preventDefault();
         e.stopPropagation();
-        opts.onEdit();
+        opts.onEscape();
       }
     });
 
-    const reposition = () => host && place(panel, opts.composer);
+    const reposition = () => host && place(panel, opts.anchor);
     window.addEventListener('resize', reposition);
     window.addEventListener('scroll', reposition, true);
     cleanup = () => {
@@ -172,9 +178,11 @@ kbd { font: 500 11px Inter, system-ui, sans-serif; border-radius: 4px; padding: 
   }
 
   // Above the message box, as wide as it (360-760 px, never wider than the
-  // window); below it if there's no room above.
-  function place(panel, composer) {
-    const r = composer.getBoundingClientRect();
+  // window); below it if there's no room above. With no message box, near
+  // the bottom of the window.
+  function place(panel, anchor) {
+    const r = anchor && anchor.isConnected ? anchor.getBoundingClientRect()
+      : { left: (window.innerWidth - 760) / 2, width: 760, top: window.innerHeight - 24, bottom: window.innerHeight - 24 };
     const width = Math.min(window.innerWidth - 16, Math.max(360, Math.min(760, r.width)));
     const left = Math.max(8, Math.min(r.left, window.innerWidth - width - 8));
     panel.style.width = `${width}px`;
@@ -187,14 +195,23 @@ kbd { font: 500 11px Inter, system-ui, sans-serif; border-radius: 4px; padding: 
     }
   }
 
-  function hide() {
+  function close() {
+    current = null;
     cleanup?.();
     cleanup = null;
     host?.remove();
     host = null;
   }
 
+  // owner: close only if the open panel is that owner's. A panel that was
+  // waiting underneath comes back.
+  function hide(owner) {
+    if (owner && current?.owner !== owner) return;
+    close();
+    if (waiting.length) show(waiting.pop());
+  }
+
   const isOpen = () => !!host;
 
-  PT.panel = { show, hide, isOpen };
+  PT.panel = { show, hide, isOpen, tagList };
 })(globalThis);

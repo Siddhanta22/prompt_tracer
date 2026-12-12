@@ -16,22 +16,29 @@
     return `${f.label}\u0000${normalize ? normalize(f.value) : f.value}`;
   }
 
-  // Tags for findings in order of appearance: key -> "[LABEL_N]".
-  function assignTags(findings) {
-    const tags = new Map();
-    const perLabel = new Map();
+  // Adds a tag for each new value, numbered after the tags already in the
+  // map, so one map can number several texts (a message and its files).
+  function extendTags(tags, findings) {
+    const count = new Map(); // label -> highest number given
+    for (const t of tags.values()) {
+      const m = /^\[(.+)_(\d+)\]$/.exec(t);
+      if (m) count.set(m[1], Math.max(count.get(m[1]) || 0, +m[2]));
+    }
     for (const f of findings.slice().sort((a, b) => a.start - b.start)) {
       const key = keyOf(f);
       if (tags.has(key)) continue;
-      const n = (perLabel.get(f.label) || 0) + 1;
-      perLabel.set(f.label, n);
+      const n = (count.get(f.label) || 0) + 1;
+      count.set(f.label, n);
       tags.set(key, `[${f.label}_${n}]`);
     }
     return tags;
   }
 
-  function redact(text, findings) {
-    const tags = assignTags(findings);
+  // Tags for findings in order of appearance: key -> "[LABEL_N]".
+  const assignTags = (findings) => extendTags(new Map(), findings);
+
+  function redact(text, findings, tags = new Map()) {
+    extendTags(tags, findings);
     let out = '';
     let at = 0;
     for (const f of findings.slice().sort((a, b) => a.start - b.start)) {
@@ -42,6 +49,6 @@
   }
 
   PT.redact = redact;
-  PT.redaction = { keyOf, assignTags };
-  if (typeof module === 'object' && module.exports) module.exports = { redact, keyOf, assignTags };
+  PT.redaction = { keyOf, assignTags, extendTags };
+  if (typeof module === 'object' && module.exports) module.exports = { redact, keyOf, assignTags, extendTags };
 })(globalThis);

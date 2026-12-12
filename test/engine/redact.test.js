@@ -27,3 +27,10 @@ test('a card shown two ways is one value, and only given findings are replaced',
 test('text without findings is returned unchanged', () => {
   assert.equal(redact('nothing here', []), 'nothing here');
 });
+
+test('tag numbers count per exact label, even when one label starts with another', () => {
+  const { extendTags } = require('../../engine/redact.js');
+  const tags = new Map([['x', '[AWS_ACCESS_KEY_1]']]);
+  extendTags(tags, [{ label: 'AWS', ruleId: 'none', value: 'v', start: 0, end: 1 }]);
+  assert.equal(tags.get('AWS\u0000v'), '[AWS_1]');
+});

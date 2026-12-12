@@ -16,6 +16,7 @@
 <div id="log"></div>
 <form id="form">
   <!-- editor element inserted by script: textarea or contenteditable -->
+  <input id="file" type="file" multiple aria-label="Attach files">
   <button id="send" type="submit" aria-label="Send prompt" data-testid="send-button">Send</button>
 </form>
 <script>
@@ -46,6 +47,21 @@
     if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); }
   });
   form.addEventListener('submit', (e) => { e.preventDefault(); send(); });
+
+  // Attachments, the three ways chat sites take them. The app records what
+  // it received; a site would upload exactly this.
+  window.__files = [];
+  const receive = (via, list) => Promise.all([...list].map(async (f) => {
+    window.__files.push({ via, name: f.name, type: f.type, text: await f.text() });
+  }));
+  document.getElementById('file').addEventListener('change', (e) => { receive('picker', e.target.files); });
+  form.addEventListener('dragover', (e) => e.preventDefault());
+  form.addEventListener('drop', (e) => { e.preventDefault(); receive('drop', e.dataTransfer.files); });
+  editor.addEventListener('paste', (e) => {
+    if (!e.clipboardData.files.length) return;
+    e.preventDefault();
+    receive('paste', e.clipboardData.files);
+  });
 </script>
 </body>
 </html>

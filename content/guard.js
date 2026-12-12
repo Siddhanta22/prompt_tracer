@@ -39,25 +39,36 @@
   // tags: from an earlier, partly applied redaction, so new values keep
   // counting up instead of reusing a tag already in the text.
   function stop(composer, trigger, text, sure, error, tags = new Map()) {
-    extendTags(tags, sure);
+    PT.redaction.extendTags(tags, sure);
+    const n = sure.length;
+    const uniqueTags = [...new Set(sure.map((f) => tags.get(PT.redaction.keyOf(f))))];
+    const edit = () => {
+      PT.panel.hide();
+      const { model, sure: now } = check(composer);
+      if (now.length) PT.editor.select(composer, model, now[0].start, now[0].end);
+      else composer.focus();
+    };
     PT.panel.show({
-      composer,
-      text,
-      findings: sure,
-      tags,
+      owner: 'send',
+      anchor: composer,
+      title: `Send stopped: ${n === 1 ? '1 thing' : `${n} things`} here shouldn't leave your browser`,
+      items: sure.map((f) => ({ name: PT.describe.name(f.label), preview: PT.describe.preview(f), where: `line ${PT.describe.lineOf(text, f.start)}` })),
+      note: ['Redact & send sends ', ...PT.panel.tagList(uniqueTags), ' in their place. The AI can still follow your message.'],
       error,
-      onRedact: () => redactAndSend(composer, trigger, tags),
-      onEdit: () => {
-        PT.panel.hide();
-        const { model, sure: now } = check(composer);
-        if (now.length) PT.editor.select(composer, model, now[0].start, now[0].end);
-        else composer.focus();
-      },
-      onSendAnyway: () => {
-        PT.panel.hide();
-        approved = { text: PT.editor.read(composer).text, until: null };
-        resend(composer, trigger);
-      },
+      actions: [
+        { label: 'Redact & send', key: 'Enter', style: 'primary', run: () => redactAndSend(composer, trigger, tags) },
+        { label: 'Edit', key: 'Esc', style: 'secondary', run: edit },
+        {
+          label: 'Send anyway',
+          style: 'quiet',
+          run: () => {
+            PT.panel.hide();
+            approved = { text: PT.editor.read(composer).text, until: null };
+            resend(composer, trigger);
+          },
+        },
+      ],
+      onEscape: edit,
     });
   }
 
@@ -69,7 +80,7 @@
       const { model, sure } = check(composer);
       if (!sure.length) break;
       const f = sure[sure.length - 1];
-      extendTags(tags, [f]);
+      PT.redaction.extendTags(tags, [f]);
       const tag = tags.get(PT.redaction.keyOf(f));
       if (!PT.editor.replace(composer, f.start, f.end, tag)) break;
       if (PT.editor.read(composer).text === model.text) break; // the editor refused the change
@@ -81,16 +92,6 @@
       return;
     }
     resend(composer, trigger);
-  }
-
-  // Adds a tag for each new value, numbered after the ones already given.
-  function extendTags(tags, findings) {
-    for (const f of findings.slice().sort((a, b) => a.start - b.start)) {
-      const key = PT.redaction.keyOf(f);
-      if (tags.has(key)) continue;
-      const used = [...tags.values()].filter((t) => t.startsWith(`[${f.label}_`)).length;
-      tags.set(key, `[${f.label}_${used + 1}]`);
-    }
   }
 
   async function resend(composer, trigger) {
@@ -170,7 +171,7 @@
     const composer = PT.editor.find();
     if (!composer || !(composer === e.target || composer.contains(e.target))) return;
     approved = null;
-    PT.panel.hide();
+    PT.panel.hide('send');
   }, true);
 
   // Marks that the extension is attached, and holds the underline styles.

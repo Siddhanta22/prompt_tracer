@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Prompt Tracer - Leak Check for AI Chats",
   "short_name": "Prompt Tracer",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "description": "Warns you before you send API keys, passwords or personal data to ChatGPT, Claude, Gemini and more. Runs entirely on your device.",
   "author": "Prompt Tracer Team",
   "homepage_url": "https://github.com/Siddhanta22/prompt_tracer",
@@ -31,6 +31,24 @@
         "engine/known-test-values.js",
         "engine/scan.js",
         "engine/redact.js",
+        "content/files.js",
+        "content/attach.js"
+      ],
+      "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "https://chatgpt.com/*",
+        "https://claude.ai/*",
+        "https://gemini.google.com/*",
+        "https://grok.com/*",
+        "https://chat.deepseek.com/*",
+        "https://copilot.microsoft.com/*",
+        "https://www.perplexity.ai/*",
+        "https://perplexity.ai/*",
+        "https://chat.mistral.ai/*"
+      ],
+      "js": [
         "content/describe.js",
         "content/editor.js",
         "content/panel.js",
