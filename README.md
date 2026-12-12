@@ -2,7 +2,7 @@
 
 **A leak check for AI chats.** Prompt Tracer warns you before you send API keys, passwords or personal data to ChatGPT, Claude, Gemini, Grok, DeepSeek, Copilot, Perplexity or Le Chat, with every check running on your own device.
 
-> **Status: 2.1.0.** Messages are checked while you type and before they're sent. If something would clearly leak, the send is stopped and you choose: **Redact & send**, **Edit**, or **Send anyway**. Not yet: attached files, and the "saved you" totals in the popup.
+> **Status: 2.2.0.** Messages are checked while you type and before they're sent. If something would clearly leak, the send is stopped and you choose: **Redact & send**, **Edit**, or **Send anyway**. Text files you attach are checked before the site receives them: **Attach redacted copy**, **Remove file**, or **Attach anyway**. Not yet: images and PDFs, and the "saved you" totals in the popup.
 
 ## Why it changed
 
@@ -17,8 +17,8 @@ A leak check solves a problem the AI can't: once a secret is sent, it's too late
 ## Privacy rules
 
 1. **Detection on the device only.** Text is checked inside the browser tab, never sent anywhere to be checked.
-2. **No message text stored.** At most, counts of what was caught. Version 2.1.0 stores nothing at all.
-3. **No network requests.** Site access is used only to read and change the message box on the eight chat sites.
+2. **No message text stored.** At most, counts of what was caught. Version 2.2.0 stores nothing at all.
+3. **No network requests.** Site access is used only to read and change the message box, and to read files you attach, on the eight chat sites.
 
 Updating from 1.x deletes everything 1.x stored, including prompt history and any saved OpenAI API key. See [PRIVACY_POLICY.md](PRIVACY_POLICY.md).
 
@@ -38,6 +38,8 @@ The engine in [`engine/`](engine/) is plain JavaScript with no page access, so i
 - **Unsure** findings (generic `password = ...` or `api_key = ...` assignments) get an amber underline only.
 
 On the page, [`content/`](content/) finds the message box, underlines findings ([CSS Custom Highlight API](https://developer.mozilla.org/en-US/docs/Web/API/CSS_Custom_Highlight_API), or an overlay for plain text boxes), catches the send in the capture phase (Enter outside IME composition, the send button, form submit), and shows the stop panel. Redaction goes through the editor (`execCommand('insertText')`), so the site sees a normal edit and Undo works.
+
+Attached files are caught the same way, from the file picker, drag-and-drop and paste, before the site's own handlers run. Text, config, log and code files up to 5 MB are read in memory and checked; binary files, images and PDFs go through unchecked. Only sure findings hold a file. A redacted copy has the same name and type, and the file on disk is never changed.
 
 Provider rules are adapted from Betterleaks and gitleaks (see [NOTICE](NOTICE)). Measured quality: [docs/quality-report.md](docs/quality-report.md).
 

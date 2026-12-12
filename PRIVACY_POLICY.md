@@ -1,14 +1,14 @@
 # Privacy Policy for Prompt Tracer
 
-**Last updated: December 2026 (version 2.1.0)**
+**Last updated: December 2026 (version 2.2.0)**
 
 Prompt Tracer is a leak check for AI chats: it warns you before you send API keys, passwords or personal data to an AI chat, and every check runs on your own device.
 
-## What version 2.1.0 does
+## What version 2.2.0 does
 
-**Where it runs.** Only on these sites: ChatGPT (chatgpt.com), Claude (claude.ai), Gemini (gemini.google.com), Grok (grok.com), DeepSeek (chat.deepseek.com), Copilot (copilot.microsoft.com), Perplexity (perplexity.ai) and Le Chat (chat.mistral.ai). Chrome shows this at install as permission to "read and change your data" on those sites. The extension needs it to read the message you are writing and, if you choose Redact & send, to replace the sensitive parts.
+**Where it runs.** Only on these sites: ChatGPT (chatgpt.com), Claude (claude.ai), Gemini (gemini.google.com), Grok (grok.com), DeepSeek (chat.deepseek.com), Copilot (copilot.microsoft.com), Perplexity (perplexity.ai) and Le Chat (chat.mistral.ai). Chrome shows this at install as permission to "read and change your data" on those sites. The extension needs it to read the message you are writing and the files you attach, and, if you choose to redact, to replace the sensitive parts.
 
-**What it reads.** The text in the message box you are typing in, and nothing else on the page. Attached files are not read in this version.
+**What it reads.** The text in the message box you are typing in, and text files you attach to the chat (such as `.txt`, `.env`, `.json`, `.csv`, logs and code, up to 5 MB), and nothing else on the page. Files are read in memory, in your browser tab, at the moment you attach them. Images, PDFs and other binary files are not read.
 
 **What it does with it.** It checks the text inside your browser tab for API keys, private keys, login tokens, passwords in connection strings, card numbers, IBANs and US Social Security numbers. It underlines what it finds and, if something would clearly leak, stops the send and asks you what to do:
 
@@ -16,9 +16,15 @@ Prompt Tracer is a leak check for AI chats: it warns you before you send API key
 - **Edit** takes you back to your message.
 - **Send anyway** sends that one message as written. This choice is kept in memory only until the message is sent or changed; it is never saved.
 
-**What it stores.** Nothing. This version writes nothing to the extension's storage: not your text, not what it found, not your choices.
+If an attached file would clearly leak something, the file is held before the site receives it:
 
-**What it sends.** Nothing. The extension makes no network requests and contacts no server. Your text is never sent anywhere to be checked.
+- **Attach redacted copy** attaches a copy with each item replaced by a tag. The file on your computer is not changed.
+- **Remove file** attaches nothing from that file.
+- **Attach anyway** attaches the file as it is, that one time. Nothing is remembered.
+
+**What it stores.** Nothing. This version writes nothing to the extension's storage: not your text, not your files, not what it found, not your choices.
+
+**What it sends.** Nothing. The extension makes no network requests and contacts no server. Your text and files are never sent anywhere to be checked.
 
 ## Data from 1.x is deleted
 

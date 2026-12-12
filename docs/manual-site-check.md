@@ -26,6 +26,14 @@ The automated browser tests (`test/e2e/`) serve a mock chat app at each site's a
 | 9 | Click **Redact & send** | Sent redacted |
 | 10 | Shift+Enter with the card in the box | New line, no panel |
 | 11 | Edit an earlier message of yours (if the site allows) and add the card | The edit box is checked, not the main box |
+| 12 | Attach `leak.env` (below) with the site's attach button | Panel "File held: 1 thing in leak.env"; no file chip appears in the site yet |
+| 13 | Click **Attach redacted copy** | The file appears in the site; open its preview if the site has one: the card shows as `[CARD_NUMBER_1]` |
+| 14 | Remove it from the site, attach `leak.env` again, press Esc | Panel closes; nothing is attached |
+| 15 | Drag `leak.env` onto the chat | Panel opens; the site's drop area closes after **Remove file** |
+| 16 | Copy `leak.env` in Finder/Explorer, paste into the message box | Panel opens (some sites don't take pasted files at all; then note "no paste") |
+| 17 | Attach `clean.txt` and a screenshot | Both attach normally, no panel |
+
+**Files for rows 12-17:** `printf 'NAME=test\nCARD=4539 7877 8932 8790\n' > leak.env` and `printf 'hello\n' > clean.txt`.
 
 ## Results
 
