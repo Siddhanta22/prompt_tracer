@@ -13,6 +13,7 @@ document.head.append(style);
 const composer = $('composer');
 const transcript = $('transcript');
 const cursor = $('demo-cursor');
+const YOUR_TURN = 'Your turn: paste something with a key or password in it. Nothing here is stored or sent.';
 
 // --- The practice chat: sends to its own transcript, like a chat site. ---
 
@@ -145,7 +146,7 @@ async function play() {
 function finish() {
   run++;
   cursor.hidden = true;
-  step(0, 'Your turn: type or paste anything. It\'s checked here and nothing is stored.');
+  step(0, YOUR_TURN);
 }
 
 // Any real click or key stops the demo and hands over.
@@ -155,7 +156,7 @@ function takeOver(e) {
   cursor.hidden = true;
   PT.panel.hide();
   composer.replaceChildren();
-  step(0, 'Your turn: type or paste anything. It\'s checked here and nothing is stored.');
+  step(0, YOUR_TURN);
 }
 document.addEventListener('pointerdown', takeOver, true);
 document.addEventListener('keydown', takeOver, true);
@@ -163,7 +164,7 @@ document.addEventListener('keydown', takeOver, true);
 $('replay').addEventListener('click', play);
 
 if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
-  step(0, 'Your turn: type or paste anything. It\'s checked here and nothing is stored.');
+  step(0, YOUR_TURN);
 } else {
   setTimeout(play, 600);
 }

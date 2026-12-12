@@ -12,14 +12,14 @@ const titles = async () => (await worker(context)).evaluate(async () => {
   return Promise.all(tabs.map(async (t) => [t.id, await chrome.action.getTitle({ tabId: t.id })]));
 });
 
-test('a chat tab shows "checking this chat"; once it goes to another page, the default comes back', async () => {
+test('a chat tab shows "on for this chat"; once it goes to another page, the default comes back', async () => {
   const page = await open(context, 'https://claude.ai/');
   await page.waitForTimeout(300);
-  const [[id, title]] = (await titles()).filter(([, t]) => t === 'Prompt Tracer: checking this chat');
-  assert.equal(title, 'Prompt Tracer: checking this chat');
+  const [[id, title]] = (await titles()).filter(([, t]) => t === 'Prompt Tracer: on for this chat');
+  assert.equal(title, 'Prompt Tracer: on for this chat');
   await page.goto(`chrome-extension://${await extensionId(context)}/popup.html`);
   await page.waitForTimeout(300);
   const after = new Map(await titles());
-  assert.equal(after.get(id), 'Prompt Tracer: not checking this tab');
+  assert.equal(after.get(id), 'Prompt Tracer: off on this site');
   await page.close();
 });

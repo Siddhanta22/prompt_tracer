@@ -1,8 +1,16 @@
 # Prompt Tracer
 
-**Stops secrets before they reach AI chats.** Prompt Tracer stops you before you send API keys, passwords or personal data to ChatGPT, Claude, Gemini, Grok, DeepSeek, Copilot, Perplexity or Le Chat, with every check running on your own device.
+**Keeps your secrets out of your prompts.** Paste an API key, a password or a card number into a prompt on ChatGPT, Claude, Gemini, Grok, DeepSeek, Copilot, Perplexity or Le Chat, and Prompt Tracer catches it before it's sent. Every check runs on your own device, and nothing is ever sent anywhere.
 
-> **Status: 3.0.0.** Messages are checked while you type and before they're sent. If something would clearly leak, the send is stopped and the panel lists everything found, possible passwords too. Redact each value in the message one at a time (and undo it), or press Enter to **Redact all & send**. **Send anyway** sends as written, and that tab stops asking about those values until it closes. Text files you attach are checked before the site receives them: **Attach redacted copy**, **Remove file**, or **Attach anyway**. The toolbar shield turns indigo on a chat that's being checked, and the popup counts the leaks stopped. A fresh install opens a welcome page with a short demo. Not yet: images and PDFs.
+## What it does (3.0.1)
+
+- **Underlines as you type.** A red wavy line marks something that will be stopped. An amber dotted line marks something that might be a secret, such as `password = ...`.
+- **Holds the send.** Press Enter with a secret in the message, and the message waits while a panel lists everything found, possible passwords included.
+- **Redacts in one click.** Redact each value on its own (and undo it), or press Enter for **Redact all & send**. Each value becomes a tag like `[OPENAI_KEY_1]`, so the AI can still follow your message. **Send anyway** sends it as written, and that tab stops asking about those values until it's closed.
+- **Checks attached text files** before the site gets them: **Attach redacted copy**, **Remove file** or **Attach anyway**. The file on your computer is never changed.
+- **Shows when it's on.** The toolbar shield turns indigo on a chat it's checking, and the popup counts the leaks it has stopped.
+
+Not checked yet: images and PDFs.
 
 ## Why it changed
 

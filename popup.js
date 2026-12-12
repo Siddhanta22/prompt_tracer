@@ -17,8 +17,8 @@ function render(saved = {}) {
   const parts = KINDS.map(([k, one, many]) => [saved[k] || 0, one, many]).filter(([n]) => n > 0);
   const total = parts.reduce((sum, [n]) => sum + n, 0);
   if (!total) {
-    $('total').textContent = 'Nothing caught yet';
-    $('by-kind').textContent = 'Stopped leaks are counted here. Only the number, never the value.';
+    $('total').textContent = 'All clear so far';
+    $('by-kind').textContent = 'Each leak it stops is counted here: just the number, never what it was.';
     return;
   }
   $('total').textContent = `${total} ${total === 1 ? 'leak' : 'leaks'} stopped`;
@@ -35,8 +35,8 @@ async function renderStatus() {
   const reply = tab ? await chrome.tabs.sendMessage(tab.id, { type: 'status' }).catch(() => null) : null;
   if (!reply?.site) return;
   $('status').classList.add('on');
-  $('status-title').textContent = 'Checking this chat';
-  $('status-text').textContent = `${reply.site}. Messages and text files; not images or PDFs yet.`;
+  $('status-title').textContent = `On for ${reply.site}`;
+  $('status-text').textContent = 'Checks your messages and the text files you attach. Not images or PDFs yet.';
 }
 
 chrome.storage.local.get(['saved', 'underlineUnsure']).then(({ saved, underlineUnsure }) => {

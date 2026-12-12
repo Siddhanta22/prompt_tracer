@@ -38,7 +38,7 @@ test('a file with a key is held on every site; the site receives nothing until y
     const page = await open(context, site);
     await pick(page, [asFile('.env', SECRET_ENV)]);
     await assert.doesNotReject(panel(page).getByRole('dialog').waitFor({ timeout: 2000 }), site);
-    assert.match(await panel(page).getByRole('heading').textContent(), /^Not attached: \.env has 1 secret$/, site);
+    assert.match(await panel(page).getByRole('heading').textContent(), /^Hold on: \.env has 1 secret$/, site);
     assert.deepEqual(await received(page), [], site);
     assert.equal(await page.locator('#file').evaluate((i) => i.files.length), 0, `${site}: the input no longer holds the file`);
     await page.close();
@@ -92,7 +92,7 @@ test('Attach anyway sends the original file, and this tab stops asking about its
   await panel(page).getByRole('button', { name: /Attach anyway/ }).click();
   await waitForFiles(page, 1);
   assert.equal((await received(page))[0].text, SECRET_ENV);
-  assert.match(await page.locator('prompt-tracer-toast').getByRole('status').textContent(), /^Attached as written\. Won't ask about it again in this tab\./);
+  assert.match(await page.locator('prompt-tracer-toast').getByRole('status').textContent(), /^Attached as written\. This tab won't ask about it again\./);
 
   await pick(page, [asFile('.env', SECRET_ENV)]);
   await waitForFiles(page, 2);

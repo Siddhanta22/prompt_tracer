@@ -1,8 +1,8 @@
 {
   "name": "prompt-tracer",
-  "version": "3.0.0",
+  "version": "3.0.1",
   "private": true,
-  "description": "Stops secrets before they reach AI chats (Chrome extension). Development scripts only; nothing here ships in the extension.",
+  "description": "Keeps your secrets out of your prompts (Chrome extension). Development scripts only; nothing here ships in the extension.",
   "license": "MIT",
   "engines": {
     "node": ">=22"

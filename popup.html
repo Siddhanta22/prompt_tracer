@@ -99,33 +99,33 @@
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--pt-accent)" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3z"/></svg>
         <div>
             <div class="name">Prompt Tracer</div>
-            <div class="tagline">Stops secrets before they reach AI chats</div>
+            <div class="tagline">Keeps your secrets out of your prompts</div>
         </div>
     </header>
 
     <section id="status" aria-live="polite">
         <span class="dot" aria-hidden="true"></span>
         <div>
-            <div class="status-title" id="status-title">Not checking this tab</div>
-            <div class="status-text" id="status-text">Works on ChatGPT, Claude, Gemini, Grok, DeepSeek, Copilot, Perplexity and Le Chat.</div>
+            <div class="status-title" id="status-title">Off on this site</div>
+            <div class="status-text" id="status-text">Turns on by itself on ChatGPT, Claude, Gemini, Grok, DeepSeek, Copilot, Perplexity and Le Chat.</div>
         </div>
     </section>
 
     <section class="totals" aria-live="polite">
-        <div id="total">Nothing caught yet</div>
-        <div id="by-kind">Stopped leaks are counted here. Only the number, never the value.</div>
+        <div id="total">All clear so far</div>
+        <div id="by-kind">Each leak it stops is counted here: just the number, never what it was.</div>
     </section>
 
     <div class="setting">
         <div style="flex: 1">
             <div class="setting-title" id="underline-label">Underline possible secrets</div>
-            <div class="setting-text" id="underline-text"><span class="amber">Amber dotted</span>. Never stops a send by itself.</div>
+            <div class="setting-text" id="underline-text">An <span class="amber">amber dotted line</span> for things that might be secrets. It never stops a send.</div>
         </div>
         <button type="button" class="switch" id="underline" role="switch" aria-checked="true" aria-labelledby="underline-label" aria-describedby="underline-text"></button>
     </div>
 
     <footer>
-        <span>Checked on your device</span>
+        <span>Runs on your device. Sends nothing.</span>
         <a href="https://github.com/Siddhanta22/prompt_tracer/blob/main/PRIVACY_POLICY.md" target="_blank" rel="noopener noreferrer">Privacy</a>
     </footer>
 

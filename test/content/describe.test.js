@@ -68,7 +68,7 @@ test('a group spread over several files names how many, not one line range', () 
 test('send title, main button and Send anyway follow what is redacted', () => {
   const rows = rowsFor(`key ${KEY}\ncard ${CARD}\nDB_PASSWORD="Summer2024!x"`);
   const at = (...done) => describe.sendSummary(rows, new Set(done));
-  assert.deepEqual(at(), { title: 'Not sent: 2 secrets and 1 possible password', primary: 'Redact all & send', anyway: true });
+  assert.deepEqual(at(), { title: 'Hold on: this has 2 secrets and 1 possible password', primary: 'Redact all & send', anyway: true });
   assert.deepEqual(at(rows[1].id), { title: '1 of 3 redacted', primary: 'Redact all & send', anyway: true });
   assert.deepEqual(at(rows[1].id, rows[2].id), { title: '2 of 3 redacted', primary: 'Redact all & send', anyway: true },
     'a possible password left is still redacted by the main button');
@@ -76,16 +76,16 @@ test('send title, main button and Send anyway follow what is redacted', () => {
 });
 
 test('send titles count values, in words that fit', () => {
-  assert.equal(describe.sendSummary(rowsFor(`key ${KEY}`), new Set()).title, 'Not sent: 1 secret');
+  assert.equal(describe.sendSummary(rowsFor(`key ${KEY}`), new Set()).title, 'Hold on: this has 1 secret');
   const one = rowsFor(`key ${KEY}`);
   assert.equal(describe.sendSummary(one, new Set([one[0].id])).title, 'Redacted', 'not "All 1 redacted"');
-  assert.equal(describe.sendSummary(rowsFor(`ssn 536-90-4271 card ${CARD}`), new Set()).title, 'Not sent: 2 secrets');
+  assert.equal(describe.sendSummary(rowsFor(`ssn 536-90-4271 card ${CARD}`), new Set()).title, 'Hold on: this has 2 secrets');
 });
 
 test('file titles name the file or count the files', () => {
   const findings = scan(`K=${KEY}\nC=${CARD}`);
   const tags = assignTags(findings);
   const one = describe.rows(findings.map((f) => ({ finding: f, file: '.env', line: 1 })), tags);
-  assert.equal(describe.attachTitle(one, ['.env']), 'Not attached: .env has 2 secrets');
-  assert.equal(describe.attachTitle(one.slice(0, 1), ['a.env', 'b.env']), 'Not attached: 2 files have 1 secret');
+  assert.equal(describe.attachTitle(one, ['.env']), 'Hold on: .env has 2 secrets');
+  assert.equal(describe.attachTitle(one.slice(0, 1), ['a.env', 'b.env']), 'Hold on: 2 files have 1 secret');
 });

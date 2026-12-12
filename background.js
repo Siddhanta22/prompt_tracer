@@ -53,7 +53,7 @@ const ACTIVE_ICON = Object.fromEntries([16, 32, 48, 128].map((n) => [String(n), 
 
 function markChecked(tabId) {
   chrome.action.setIcon({ tabId, path: ACTIVE_ICON }).catch(() => {});
-  chrome.action.setTitle({ tabId, title: 'Prompt Tracer: checking this chat' }).catch(() => {});
+  chrome.action.setTitle({ tabId, title: 'Prompt Tracer: on for this chat' }).catch(() => {});
 }
 
 chrome.runtime.onMessage.addListener((message, sender, reply) => {

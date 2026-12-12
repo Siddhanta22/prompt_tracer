@@ -3,7 +3,7 @@ Copyright (c) 2025 Siddhanta Mohanty
 Licensed under the MIT License (see LICENSE).
 
 This product includes detection rules adapted from the projects below. Their
-rules are rewritten for JavaScript and for text typed into AI chats, so they
+rules are rewritten for JavaScript and for text typed into prompts, so they
 are modified copies, not the original files.
 
 When rules are updated from upstream, change the pinned version and commit

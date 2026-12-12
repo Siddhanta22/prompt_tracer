@@ -64,7 +64,7 @@ test('a chat tab the extension checks gets the active icon and title; other send
   await chrome.send({ type: 'attached' }, { id: 'test-extension', tab: { id: 7 } });
   await new Promise((r) => setImmediate(r));
   const seven = chrome.perTab.get(7);
-  assert.equal(seven.title, 'Prompt Tracer: checking this chat');
+  assert.equal(seven.title, 'Prompt Tracer: on for this chat');
   assert.match(seven.icon['16'], /icons\/active-16\.png$/);
   await chrome.send({ type: 'attached' }, { id: 'some-other-extension', tab: { id: 8 } });
   await chrome.send({ type: 'attached' }, { id: 'test-extension' }); // not from a tab

@@ -162,7 +162,7 @@
       resend(composer, trigger);
       PT.panel.toast({
         anchor: composer,
-        text: `Sent as written. Won't ask about ${keys.length === 1 ? 'it' : `these ${keys.length}`} again in this tab.`,
+        text: `Sent as written. This tab won't ask about ${keys.length === 1 ? 'it' : `these ${keys.length}`} again.`,
         action: { label: 'Ask again', run: () => PT.memory.forget(keys) },
       });
     };

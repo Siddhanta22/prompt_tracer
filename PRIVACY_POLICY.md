@@ -1,10 +1,10 @@
 # Privacy Policy for Prompt Tracer
 
-**Last updated: December 2026 (version 3.0.0)**
+**Last updated: December 2026 (version 3.0.1)**
 
-Prompt Tracer stops secrets before they reach AI chats: it warns you before you send API keys, passwords or personal data to an AI chat, and every check runs on your own device.
+Prompt Tracer keeps your secrets out of your prompts: it warns you before you send API keys, passwords or personal data in a prompt on ChatGPT, Claude, Gemini or the other sites listed below, and every check runs on your own device.
 
-## What version 3.0.0 does
+## What version 3.0.1 does
 
 **Where it runs.** Only on these sites: ChatGPT (chatgpt.com), Claude (claude.ai), Gemini (gemini.google.com), Grok (grok.com), DeepSeek (chat.deepseek.com), Copilot (copilot.microsoft.com), Perplexity (perplexity.ai) and Le Chat (chat.mistral.ai). Chrome shows this at install as permission to "read and change your data" on those sites. The extension needs it to read the message you are writing and the files you attach, and, if you choose to redact, to replace the sensitive parts.
 
@@ -36,7 +36,7 @@ Nothing else: not your text, not your files, not what was found, not which site 
 
 ## Data from 1.x is deleted
 
-Versions 1.x (the prompt optimizer) stored data in your browser, including up to 100 of your prompts and, if you added one, your OpenAI API key. When Prompt Tracer updates from any 1.x version to 2.x, it **deletes all of that data** from the extension's storage once, automatically. It is not exported or sent anywhere first.
+Versions 1.x (the prompt optimizer) stored data in your browser, including up to 100 of your prompts and, if you added one, your OpenAI API key. When Prompt Tracer updates from any 1.x version to 2.0 or later, it **deletes all of that data** from the extension's storage once, automatically. It is not exported or sent anywhere first.
 
 If you saved an OpenAI API key in 1.x, consider revoking it at [platform.openai.com/api-keys](https://platform.openai.com/api-keys) if you no longer use it elsewhere.
 
