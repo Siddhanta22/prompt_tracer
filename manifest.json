@@ -1,42 +1,20 @@
 {
   "manifest_version": 3,
-  "name": "Prompt Tracer - AI Prompt Optimizer",
+  "name": "Prompt Tracer - Leak Check for AI Chats",
   "short_name": "Prompt Tracer",
-  "version": "1.0.1",
-  "description": "AI prompt analysis and optimization for ChatGPT, Claude, Grok, and Gemini. Privacy-first and free.",
+  "version": "2.0.0",
+  "description": "Warns you before you send API keys, passwords or personal data to ChatGPT, Claude, Grok or Gemini. Runs entirely on your device.",
   "author": "Prompt Tracer Team",
   "homepage_url": "https://github.com/Siddhanta22/prompt_tracer",
   "permissions": [
-    "activeTab",
     "storage"
-  ],
-  "host_permissions": [
-    "https://chat.openai.com/*",
-    "https://chatgpt.com/*",
-    "https://claude.ai/*",
-    "https://grok.com/*",
-    "https://gemini.google.com/*",
-    "https://api.openai.com/*"
   ],
   "background": {
     "service_worker": "background.js"
   },
-  "content_scripts": [
-    {
-      "matches": [
-        "https://chat.openai.com/*",
-        "https://chatgpt.com/*",
-        "https://claude.ai/*",
-        "https://grok.com/*",
-        "https://gemini.google.com/*"
-      ],
-      "js": ["interactive-tutorial.js", "content.js"],
-      "run_at": "document_end"
-    }
-  ],
   "action": {
     "default_popup": "popup.html",
-    "default_title": "Prompt Tracer - AI Prompt Optimizer",
+    "default_title": "Prompt Tracer - Leak Check for AI Chats",
     "default_icon": {
       "16": "icons/icon16.png",
       "32": "icons/icon32.png",
@@ -50,18 +28,6 @@
     "48": "icons/icon48.png",
     "128": "icons/icon128.png"
   },
-  "web_accessible_resources": [
-    {
-      "resources": ["icons/*"],
-      "matches": [
-        "https://chat.openai.com/*",
-        "https://chatgpt.com/*",
-        "https://claude.ai/*",
-        "https://grok.com/*",
-        "https://gemini.google.com/*"
-      ]
-    }
-  ],
   "content_security_policy": {
     "extension_pages": "script-src 'self'; object-src 'self'"
   }
