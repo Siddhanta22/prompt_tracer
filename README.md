@@ -5,10 +5,11 @@
 ## What it does (3.0.1)
 
 - **Underlines as you type.** A red wavy line marks something that will be stopped. An amber dotted line marks something that might be a secret, such as `password = ...`.
-- **Holds the send.** Press Enter with a secret in the message, and the message waits while a panel lists everything found, possible passwords included.
+- **Holds the send.** Press Enter with a secret in the message, and the message waits while a panel lists everything found, possible passwords included. Its title names what it found when there are one or two kinds ("this has an OpenAI key and a card number") and counts them when there are more.
 - **Redacts in one click.** Redact each value on its own (and undo it), or press Enter for **Redact all & send**. Each value becomes a tag like `[OPENAI_KEY_1]`, so the AI can still follow your message. **Send anyway** sends it as written, and that tab stops asking about those values until it's closed.
 - **Checks attached text files** before the site gets them: **Attach redacted copy**, **Remove file** or **Attach anyway**. The file on your computer is never changed.
-- **Shows when it's on.** The toolbar shield turns indigo on a chat it's checking, and the popup counts the leaks it has stopped.
+- **Shows when it's on.** The toolbar shield turns indigo on a site it's checking, and the popup says whether this tab is checked and counts the leaks it has stopped.
+- **Starts with a short demo.** A fresh install opens a welcome page where you watch it catch a key in a practice prompt, then try it yourself.
 
 Not checked yet: images and PDFs.
 
@@ -26,7 +27,7 @@ A leak check solves a problem the AI can't: once a secret is sent, it's too late
 
 1. **Detection on the device only.** Text is checked inside the browser tab, never sent anywhere to be checked.
 2. **No message text stored.** Only four counts of leaks stopped (secrets, card numbers, IBANs, SSNs) and the one setting. No values, sites or times. Values you send anyway are remembered in the tab's memory only, never written to disk.
-3. **No network requests.** Site access is used only to read and change the message box, and to read files you attach, on the eight chat sites.
+3. **No network requests.** Site access is used only to read and change the message box, and to read files you attach, on the eight sites listed above.
 
 Updating from 1.x deletes everything 1.x stored, including prompt history and any saved OpenAI API key. See [PRIVACY_POLICY.md](PRIVACY_POLICY.md).
 
