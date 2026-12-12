@@ -29,7 +29,7 @@ The automated browser tests (`test/e2e/`) serve a mock chat app at each site's a
 | 9 | Click **Redact all & send** | Sent redacted |
 | 10 | Shift+Enter with the card in the box | New line, no panel |
 | 11 | Edit an earlier message of yours (if the site allows) and add the card | The edit box is checked, not the main box |
-| 12 | Attach `leak.env` (below) with the site's attach button | Panel "Hold on: leak.env has 1 secret"; no file chip appears in the site yet |
+| 12 | Attach `leak.env` (below) with the site's attach button | Panel "Hold on: leak.env has a card number"; no file chip appears in the site yet |
 | 13 | Click **Attach redacted copy** | The file appears in the site; open its preview if the site has one: the card shows as `[CARD_NUMBER_1]` |
 | 14 | Remove it from the site, attach `leak.env` again, press Esc | Panel closes; nothing is attached |
 | 15 | Drag `leak.env` onto the chat | Panel opens; the site's drop area closes after **Remove file** |
