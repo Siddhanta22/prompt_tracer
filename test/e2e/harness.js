@@ -47,5 +47,6 @@ async function open(context, site, editor) {
 }
 
 const sent = (page) => page.evaluate(() => window.__sent);
+const received = (page) => page.evaluate(() => window.__files);
 
-module.exports = { launch, open, sent, SITES };
+module.exports = { launch, open, sent, received, SITES };
