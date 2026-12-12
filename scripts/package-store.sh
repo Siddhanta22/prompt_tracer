@@ -11,6 +11,8 @@ rm -f "$OUT"
 
 zip -r "$OUT" \
   manifest.json \
+  LICENSE \
+  NOTICE \
   background.js \
   popup.html \
   popup.js \
