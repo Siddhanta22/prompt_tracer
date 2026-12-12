@@ -10,130 +10,16 @@ class PromptData {
     this.platform = platform; // 'gpt', 'claude', 'grok', 'gemini'
     this.timestamp = new Date().toISOString();
     this.context = context;
-    this.metrics = new PromptMetrics();
+    this.metrics = null;
     this.optimizedVersion = null;
-    this.response = null;
-    this.userRating = null;
   }
 
   generateId() {
     return Date.now().toString(36) + Math.random().toString(36).substr(2);
   }
 
-  setResponse(response) {
-    this.response = response;
-    this.metrics.calculateMetrics(this.prompt, response);
-  }
-
-  setUserRating(rating) {
-    this.userRating = rating;
-    this.metrics.userSatisfaction = rating;
-  }
-
   setOptimizedVersion(optimizedPrompt) {
     this.optimizedVersion = optimizedPrompt;
-  }
-}
-
-class PromptMetrics {
-  constructor() {
-    this.clarity = 0;
-    this.specificity = 0;
-    this.completeness = 0;
-    this.relevance = 0;
-    this.userSatisfaction = 0;
-    this.responseTime = 0;
-    this.tokenCount = 0;
-    this.overallScore = 0;
-  }
-
-  calculateMetrics(prompt, response) {
-    this.clarity = this.calculateClarity(prompt);
-    this.specificity = this.calculateSpecificity(prompt);
-    this.completeness = this.calculateCompleteness(prompt);
-    this.relevance = this.calculateRelevance(prompt, response);
-    this.tokenCount = this.estimateTokenCount(prompt);
-    this.calculateOverallScore();
-  }
-
-  calculateClarity(prompt) {
-    // Simple clarity scoring based on sentence structure and readability
-    const sentences = prompt.split(/[.!?]+/).filter(s => s.trim().length > 0);
-    const avgSentenceLength = sentences.reduce((sum, s) => sum + s.split(' ').length, 0) / sentences.length;
-    
-    // Shorter sentences generally indicate clearer communication
-    if (avgSentenceLength <= 15) return 0.9;
-    if (avgSentenceLength <= 20) return 0.7;
-    if (avgSentenceLength <= 25) return 0.5;
-    return 0.3;
-  }
-
-  calculateSpecificity(prompt) {
-    // Check for specific details, numbers, examples
-    const specificIndicators = [
-      /\d+/, // numbers
-      /example/i,
-      /specific/i,
-      /detailed/i,
-      /concrete/i
-    ];
-    
-    const matches = specificIndicators.filter(regex => regex.test(prompt)).length;
-    return Math.min(1.0, matches * 0.2);
-  }
-
-  calculateCompleteness(prompt) {
-    // Check for essential prompt elements
-    const completenessIndicators = [
-      /what/i,
-      /how/i,
-      /why/i,
-      /when/i,
-      /where/i,
-      /who/i,
-      /please/i,
-      /explain/i,
-      /describe/i,
-      /analyze/i
-    ];
-    
-    const matches = completenessIndicators.filter(regex => regex.test(prompt)).length;
-    return Math.min(1.0, matches * 0.15);
-  }
-
-  calculateRelevance(prompt, response) {
-    // Simple relevance check - can be enhanced with more sophisticated NLP
-    if (!response) return 0.5;
-    
-    const promptWords = new Set(prompt.toLowerCase().split(/\s+/));
-    const responseWords = new Set(response.toLowerCase().split(/\s+/));
-    
-    const commonWords = [...promptWords].filter(word => responseWords.has(word));
-    return Math.min(1.0, commonWords.length / Math.max(promptWords.size, 1) * 2);
-  }
-
-  estimateTokenCount(text) {
-    // Rough estimation: 1 token ≈ 4 characters for English text
-    return Math.ceil(text.length / 4);
-  }
-
-  calculateOverallScore() {
-    // Enhanced scoring with more sophisticated weighting
-    const baseScore = (
-      this.clarity * 0.25 +
-      this.specificity * 0.25 +
-      this.completeness * 0.2 +
-      this.relevance * 0.2 +
-      this.userSatisfaction * 0.1
-    );
-
-    // Bonus points for well-structured prompts
-    let bonus = 0;
-    if (this.clarity > 0.8 && this.specificity > 0.7) bonus += 0.1;
-    if (this.completeness > 0.8) bonus += 0.05;
-    if (this.tokenCount > 50 && this.tokenCount < 200) bonus += 0.05; // Optimal length
-
-    this.overallScore = Math.min(1.0, baseScore + bonus);
   }
 }
 
@@ -394,7 +280,6 @@ class PromptTracer {
   constructor() {
     this.platform = this.detectPlatform();
     this.optimizer = new PromptOptimizer();
-    this.currentPrompt = null;
     // Bumped every time the tracked input text actually changes. Async AI
     // calls capture this value and check it before writing to the panel, so
     // a slow response for stale text can never clobber a newer result.
@@ -524,8 +409,7 @@ class PromptTracer {
       console.log('Prompt Tracer: init() called');
       this.injectSharedStyles();
       if (this.platform === 'unknown') {
-        console.log('Prompt Tracer: Platform not supported');
-        this.showPlatformNotSupported();
+        // Unreachable via the manifest's match patterns; bail quietly.
         return;
       }
 
@@ -533,7 +417,6 @@ class PromptTracer {
       console.log(`Prompt Tracer: Initialized for ${this.platform}`);
       this.setupEventListeners();
       this.setupSettingsListener();
-      this.setupMutationObserver();
       this.injectUI();
       this.startAutoMonitoring();
       
@@ -544,7 +427,6 @@ class PromptTracer {
     } catch (error) {
       console.error('Prompt Tracer: Initialization failed:', error);
       this.showErrorNotification('Failed to initialize Prompt Tracer. Please refresh the page.');
-      this.reportError('initialization', error);
     }
   }
 
@@ -620,22 +502,6 @@ class PromptTracer {
     
     // Setup keyboard shortcuts
     this.setupKeyboardShortcuts();
-  }
-
-  setupMutationObserver() {
-    // Watch for DOM changes to detect new messages
-    const observer = new MutationObserver((mutations) => {
-      mutations.forEach((mutation) => {
-        if (mutation.type === 'childList') {
-          this.detectNewMessages();
-        }
-      });
-    });
-
-    observer.observe(document.body, {
-      childList: true,
-      subtree: true
-    });
   }
 
   handleSubmit(event) {
@@ -1063,37 +929,6 @@ class PromptTracer {
     });
   }
 
-  detectNewMessages() {
-    // Detect when AI responses are received
-    setTimeout(() => {
-      this.captureAIResponse();
-    }, 500);
-  }
-
-  captureAIResponse() {
-    // Platform-specific response detection
-    const responseSelectors = {
-      gpt: '.markdown, .prose, [data-message-author-role="assistant"]',
-      claude: '.claude-message, .prose',
-      grok: '.message-content, .response',
-      gemini: '.response-content, .message'
-    };
-
-    const selector = responseSelectors[this.platform];
-    if (!selector) return;
-
-    const responseElements = document.querySelectorAll(selector);
-    if (responseElements.length > 0) {
-      const latestResponse = responseElements[responseElements.length - 1];
-      const responseText = latestResponse.textContent.trim();
-      
-      if (responseText && this.currentPrompt) {
-        this.currentPrompt.setResponse(responseText);
-        this.updatePromptData(this.currentPrompt);
-      }
-    }
-  }
-
   storePromptData(promptData) {
     if (!this.settings.saveHistory) return;
 
@@ -1123,36 +958,6 @@ class PromptTracer {
           console.error('Error storing prompt:', error);
         }
     });
-    } catch (error) {
-      console.error('Extension context error:', error);
-    }
-  }
-
-  updatePromptData(promptData) {
-    try {
-      if (!chrome || !chrome.storage || !chrome.storage.local) {
-        console.warn('Extension context invalidated - cannot update prompt');
-        return;
-      }
-      
-    chrome.storage.local.get(['promptHistory'], (result) => {
-        try {
-          if (chrome.runtime && chrome.runtime.lastError) {
-            console.warn('Extension context invalidated:', chrome.runtime.lastError.message);
-            return;
-          }
-          
-      const history = result.promptHistory || [];
-      const index = history.findIndex(p => p.id === promptData.id);
-      
-      if (index !== -1) {
-        history[index] = promptData;
-        chrome.storage.local.set({ promptHistory: history });
-          }
-        } catch (error) {
-          console.error('Error updating prompt:', error);
-        }
-      });
     } catch (error) {
       console.error('Extension context error:', error);
     }
@@ -1681,89 +1486,6 @@ class PromptTracer {
       }, duration);
     } catch (error) {
       console.error('Failed to show error notification:', error);
-    }
-  }
-
-  showPlatformNotSupported() {
-    const notification = document.createElement('div');
-    notification.className = 'pt-toast';
-    notification.style.cssText = `
-      position: fixed;
-      top: 20px;
-      right: 20px;
-      background: var(--pt-bg);
-      color: var(--pt-text-primary);
-      border: 1px solid var(--pt-border);
-      padding: 16px 20px;
-      border-radius: var(--pt-radius-lg);
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-      font-size: 14px;
-      z-index: 1000000;
-      box-shadow: var(--pt-shadow);
-      max-width: 350px;
-      cursor: pointer;
-    `;
-
-    notification.innerHTML = `
-      <div style="font-weight: 700; margin-bottom: 6px;">Platform not supported</div>
-      <div style="font-size: 13px; color: var(--pt-text-secondary); line-height: 1.4;">
-        Prompt Tracer works on ChatGPT, Claude, Grok, and Gemini.
-        <br><strong style="color: var(--pt-accent);">Click here</strong> to learn more about supported platforms.
-      </div>
-    `;
-
-    notification.onclick = () => {
-      window.open('https://github.com/Siddhanta22/prompt_tracer#supported-platforms', '_blank');
-      notification.remove();
-    };
-
-    document.body.appendChild(notification);
-
-    setTimeout(() => {
-      if (notification.parentElement) {
-        notification.remove();
-      }
-    }, 10000);
-  }
-
-  reportError(context, error) {
-    try {
-      if (!chrome || !chrome.storage || !chrome.storage.local) {
-        return; // Extension context invalidated
-      }
-      
-      // Store error locally for debugging (no external transmission)
-      const errorReport = {
-        timestamp: new Date().toISOString(),
-        context: context,
-        error: error.message || error.toString(),
-        stack: error.stack,
-        platform: this.platform,
-        userAgent: navigator.userAgent,
-        url: window.location.href
-      };
-      
-      chrome.storage.local.get(['errorLogs'], (result) => {
-        try {
-          if (chrome.runtime && chrome.runtime.lastError) {
-            return;
-          }
-          
-          const errorLogs = result.errorLogs || [];
-          errorLogs.push(errorReport);
-          
-          // Keep only last 10 errors
-          if (errorLogs.length > 10) {
-            errorLogs.splice(0, errorLogs.length - 10);
-          }
-          
-          chrome.storage.local.set({ errorLogs: errorLogs });
-        } catch (storageError) {
-          console.error('Failed to store error log:', storageError);
-        }
-      });
-    } catch (reportError) {
-      console.error('Failed to report error:', reportError);
     }
   }
 
